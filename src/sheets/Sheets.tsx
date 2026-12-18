@@ -49,6 +49,16 @@ export function ThemeSheet() {
         <span>ダークモード</span>
         <Switch checked={state.mode === 'dark'} onChange={c => withViewTransition(() => dispatch({ type: 'setMode', mode: c ? 'dark' : 'light' }))} />
       </div>
+      <div className="switch-row">
+        <span>アニメーションの軽量化</span>
+      </div>
+      <div className="chips">
+        {(['auto', 'low', 'full'] as const).map(m => (
+          <button key={m} type="button" className={`chip ${state.perfMode === m ? 'sel' : ''}`} onClick={() => dispatch({ type: 'setPerfMode', mode: m })}>
+            {m === 'auto' ? '自動' : m === 'low' ? '軽量' : '標準'}
+          </button>
+        ))}
+      </div>
     </>
   );
 }

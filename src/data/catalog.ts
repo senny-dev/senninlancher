@@ -1,4 +1,4 @@
-import type { AppDef, ThemeId, WidgetId } from '../types';
+import type { AppDef, ThemeId, WidgetId, WidgetSize } from '../types';
 
 export const BUILTIN_APPS: AppDef[] = [
   { id: 'store', name: 'ストア', icon: 'shopping_bag', color: '#1e88e5', category: 'システム', desc: 'アプリをインストール・削除できます。', system: true },
@@ -31,9 +31,9 @@ export const THEMES: { id: ThemeId; name: string; color: string }[] = [
 
 export const WIDGET_IDS: WidgetId[] = ['clock', 'date', 'notes', 'tasks'];
 
-export const WIDGET_META: Record<WidgetId, { name: string; desc: string; openApp?: string; wide?: boolean }> = {
-  clock: { name: '時計', desc: '秒針つきの現在時刻', wide: true },
-  date: { name: '日付', desc: '今日と今週のカレンダー' },
-  notes: { name: 'メモ', desc: '最新のメモを表示', openApp: 'notes' },
-  tasks: { name: 'タスク', desc: '未完了タスクの進み具合', openApp: 'todo' },
+export const WIDGET_META: Record<WidgetId, { name: string; desc: string; openApp?: string; size: WidgetSize }> = {
+  clock: { name: '時計', desc: '秒針つきの現在時刻', size: { w: 2, h: 1 } },
+  date: { name: '日付', desc: '今日と今週のカレンダー', size: { w: 1, h: 2 } },
+  notes: { name: 'メモ', desc: '最新のメモを表示', openApp: 'notes', size: { w: 1, h: 1 } },
+  tasks: { name: 'タスク', desc: '未完了タスクの進み具合', openApp: 'todo', size: { w: 1, h: 1 } },
 };

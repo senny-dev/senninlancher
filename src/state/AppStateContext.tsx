@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatch, type ReactNode } from 'react';
-import type { AppDef, AppState, Mode, Note, ThemeId, Todo, WidgetId } from '../types';
+import type { AppDef, AppState, Mode, Note, PerfMode, ThemeId, Todo, WidgetId, WidgetSize } from '../types';
 import { BUILTIN_APPS, THEMES, WIDGET_IDS } from '../data/catalog';
 
 const KEY = 'workspace_os_react_v1';
@@ -21,7 +21,9 @@ export type Action =
   | { type: 'deleteTodo'; id: string }
   | { type: 'addWidget'; id: WidgetId }
   | { type: 'removeWidget'; id: WidgetId }
-  | { type: 'setAppOrder'; order: string[] };
+  | { type: 'setAppOrder'; order: string[] }
+  | { type: 'setWidgetSize'; id: WidgetId; size: WidgetSize }
+  | { type: 'setPerfMode'; mode: PerfMode };
 
 function isArray<T>(v: unknown): v is T[] {
   return Array.isArray(v);
@@ -29,6 +31,10 @@ function isArray<T>(v: unknown): v is T[] {
 
 function systemMode(): Mode {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function sanitize(raw: Record<string, unknown>): AppState {
@@ -47,6 +53,8 @@ function sanitize(raw: Record<string, unknown>): AppState {
     todos: isArray<Todo>(raw.todos) ? raw.todos : [],
     widgets,
     appOrder: isArray<string>(raw.appOrder) ? raw.appOrder : null,
+    perfMode: raw.perfMode === 'low' || raw.perfMode === 'full' ? raw.perfMode : 'auto',
+    widgetSizes: isRecord(raw.widgetSizes) ? (raw.widgetSizes as AppState['widgetSizes']) : {},
   };
 }
 
@@ -98,6 +106,10 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, widgets: s.widgets.filter(w => w !== a.id) };
     case 'setAppOrder':
       return { ...s, appOrder: a.order };
+    case 'setWidgetSize':
+      return { ...s, widgetSizes: { ...s.widgetSizes, [a.id]: a.size } };
+    case 'setPerfMode':
+      return { ...s, perfMode: a.mode };
   }
 }
 

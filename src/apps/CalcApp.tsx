@@ -43,8 +43,8 @@ export function CalcApp() {
           <motion.div
             key={`${s.expr}|${s.cur}`}
             className="calc-val"
-            initial={{ opacity: 0, y: -10, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
           >

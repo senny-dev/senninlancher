@@ -1,6 +1,12 @@
 export type ThemeId = 'blue' | 'teal' | 'purple' | 'coral';
 export type Mode = 'light' | 'dark';
+export type PerfMode = 'auto' | 'low' | 'full';
 export type WidgetId = 'date' | 'clock' | 'notes' | 'tasks';
+
+export interface WidgetSize {
+  w: number;
+  h: number;
+}
 
 export interface AppDef {
   id: string;
@@ -29,10 +35,12 @@ export interface Todo {
 export interface AppState {
   theme: ThemeId;
   mode: Mode;
+  perfMode: PerfMode;
   installed: string[];
   custom: AppDef[];
   notes: Note[];
   todos: Todo[];
   widgets: WidgetId[];
+  widgetSizes: Partial<Record<WidgetId, WidgetSize>>;
   appOrder: string[] | null;
 }

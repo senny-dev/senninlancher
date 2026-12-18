@@ -88,7 +88,7 @@ export function Home() {
         )}
       </AnimatePresence>
 
-      <WidgetBoard editing={editing} />
+      <WidgetBoard editing={editing} onEnterEdit={() => setEditing(true)} />
       <AppGrid editing={editing} />
     </main>
   );

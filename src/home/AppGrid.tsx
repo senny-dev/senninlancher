@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { appById, installedOrdered, useAppState } from '../state/AppStateContext';
 import { useUi, type Origin } from '../state/UiContext';
 import { AppIcon, Icon } from '../components/Controls';
+import { isLow } from '../lib/perf';
+import { enter } from '../lib/motion';
 import { AppActionSheet } from '../sheets/Sheets';
 import type { AppDef } from '../types';
 
@@ -21,6 +23,7 @@ function Tile({ app, index, editing, over, onActivate, onHold, onDragMove, onDra
   const timer = useRef(0);
   const held = useRef(false);
   const clear = () => window.clearTimeout(timer.current);
+  const wiggle = editing && !isLow();
 
   return (
     <motion.button
@@ -30,14 +33,12 @@ function Tile({ app, index, editing, over, onActivate, onHold, onDragMove, onDra
       aria-label={app.name}
       className={`tile ${over ? 'over' : ''} ${editing ? 'editing' : ''}`}
       initial={{ opacity: 0, scale: 0.6, y: 16 }}
-      animate={{ opacity: 1, scale: 1, y: 0, rotate: editing ? [-1.6, 1.6, -1.6] : 0 }}
+      animate={{ opacity: 1, scale: 1, y: 0, rotate: wiggle ? [-1.6, 1.6, -1.6] : 0 }}
       exit={{ opacity: 0, scale: 0.4 }}
       transition={{
-        type: 'spring',
-        stiffness: 460,
-        damping: 30,
-        delay: editing ? 0 : Math.min(index * 0.035, 0.42),
-        rotate: editing
+        ...enter,
+        delay: Math.min(index * 0.03, 0.3),
+        rotate: wiggle
           ? { duration: 0.36, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut', delay: (index % 4) * 0.05 }
           : { duration: 0.2 },
       }}
