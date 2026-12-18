@@ -8,7 +8,7 @@ const LEGACY_KEY = 'workspace_os_m3_v3';
 const DEFAULT_INSTALLED = ['store', 'notes', 'calc', 'clock', 'todo', 'converter', 'paint', 'calendar'];
 const SEED_APPS = ['settings', 'studio', 'files', 'imageviewer', 'textviewer', 'musicplayer', 'videoplayer', 'pdfviewer', 'gallery'];
 // seed 5 以降: ギャラリーとカレンダーを既存ユーザーにも追加する
-const SEED_VERSION = 5;
+const SEED_VERSION = 6;
 const DEFAULT_FOLDERS = ['/ドキュメント', '/写真', '/音楽', '/動画', '/開発'];
 
 export type Action =
@@ -44,6 +44,9 @@ export type Action =
   | { type: 'setWallpaperLinked'; linked: boolean }
   | { type: 'setNotifyPermission'; permission: 'allowed' | 'denied' }
   | { type: 'setNotifyApp'; id: string; on: boolean }
+  | { type: 'setNavBar'; navBar: 'thin' | 'normal' | 'thick' }
+  | { type: 'setIconSize'; iconSize: 'auto' | 'small' | 'normal' | 'large' }
+  | { type: 'setCameraPermission'; permission: 'allowed' | 'denied' | 'unset' }
   | { type: 'reset' };
 
 function isArray<T>(v: unknown): v is T[] {
@@ -97,7 +100,7 @@ function sanitizeWallpaper(v: unknown): Wallpaper | null {
 function sanitize(raw: Record<string, unknown>): AppState {
   const base = isArray<string>(raw.installed) ? raw.installed : DEFAULT_INSTALLED;
   const installed = typeof raw.seed === 'number' && raw.seed >= 4 ? base : [...base, ...SEED_APPS.filter(id => !base.includes(id))];
-  const upgrade = typeof raw.seed !== 'number' || raw.seed < SEED_VERSION ? ['calendar', 'gallery'] : [];
+  const upgrade = typeof raw.seed !== 'number' || raw.seed < SEED_VERSION ? ['calendar', 'gallery', 'camera'] : [];
   const installedUpgraded = [...installed, ...upgrade.filter(id => !installed.includes(id))];
   const legacy = isArray<Record<string, unknown>>(raw.projects) ? migrateLegacyProjects(raw.projects) : [];
   const stored = isArray<AppFile>(raw.files) ? raw.files.map(f => ({ ...f, dir: typeof f.dir === 'string' ? f.dir : '/' })) : [];
@@ -131,6 +134,9 @@ function sanitize(raw: Record<string, unknown>): AppState {
     wallpaperLinked: raw.wallpaperLinked !== false,
     notifyPermission: raw.notifyPermission === 'allowed' || raw.notifyPermission === 'denied' ? raw.notifyPermission : 'unset',
     notifyApps: isRecord(raw.notifyApps) ? (raw.notifyApps as Record<string, boolean>) : {},
+    navBar: raw.navBar === 'thin' || raw.navBar === 'thick' ? raw.navBar : 'normal',
+    iconSize: raw.iconSize === 'small' || raw.iconSize === 'normal' || raw.iconSize === 'large' ? raw.iconSize : 'auto',
+    cameraPermission: raw.cameraPermission === 'allowed' || raw.cameraPermission === 'denied' ? raw.cameraPermission : 'unset',
     pin: sanitizePin(raw.pin),
     autoLock: typeof raw.autoLock === 'number' ? raw.autoLock : 0,
     setupDone: raw.setupDone === true || typeof raw.seed === 'number' || typeof raw.gridVersion === 'number' || isArray<string>(raw.installed),
@@ -229,6 +235,12 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, lockWallpaper: a.wallpaper };
     case 'setNotifyPermission':
       return { ...s, notifyPermission: a.permission };
+    case 'setNavBar':
+      return { ...s, navBar: a.navBar };
+    case 'setIconSize':
+      return { ...s, iconSize: a.iconSize };
+    case 'setCameraPermission':
+      return { ...s, cameraPermission: a.permission };
     case 'setNotifyApp':
       return { ...s, notifyApps: { ...s.notifyApps, [a.id]: a.on } };
     case 'setWallpaperLinked':

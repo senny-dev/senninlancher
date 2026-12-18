@@ -9,7 +9,7 @@ import { isLow } from '../lib/perf';
 import { bodyRefs } from '../lib/snapshot';
 
 // 余白を取り除いて全面表示するアプリ（メディア系）
-const FULLBLEED_APPS = new Set(['gallery', 'imageviewer', 'videoplayer', 'pdfviewer']);
+const FULLBLEED_APPS = new Set(['gallery', 'camera', 'imageviewer', 'videoplayer', 'pdfviewer']);
 
 export function AppPage() {
   const { state } = useAppState();

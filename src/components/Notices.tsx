@@ -1,20 +1,74 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useAppState } from '../state/AppStateContext';
+import { useAppState, appById } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
 import { useLock } from '../state/LockContext';
 import { useNow } from '../lib/hooks';
 import { calendarKey, pad } from '../lib/format';
-import { dismissBanner, markAllRead, clearNotices, pushNotice, removeNotice, useNotices } from '../lib/notices';
+import { dismissBanner, markAllRead, clearNotices, pushNotice, removeNotice, useNotices, type Notice } from '../lib/notices';
 import { Button, Icon } from './Controls';
 import { EASE, DUR } from '../lib/motion';
 import type { AppState } from '../types';
 
 const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** OSそのものからの通知。アプリごとの許可は聞かない */
+export const SYSTEM_APPS = ['settings', 'system'];
 
-/** 通知を出してよいか（全体の許可と、アプリごとの許可の両方が必要） */
-export function notifyAllowed(s: AppState, appId: string): boolean {
-  return s.notifyPermission === 'allowed' && s.notifyApps[appId] !== false;
+interface Payload {
+  title: string;
+  body: string;
+}
+
+/** アプリごとに「通知を許可しますか」を下からのシートで聞く */
+function AppNotifyAskSheet({ appId, payload }: { appId: string; payload: Payload }) {
+  const { state, dispatch } = useAppState();
+  const { closeSheet, notify } = useUi();
+  const name = appById(state, appId)?.name ?? 'このアプリ';
+  return (
+    <div className="form">
+      <h3 className="st">{name}の通知を許可しますか？</h3>
+      <p className="ss">「{name}」が通知を送ろうとしています。許可すると、画面上部にお知らせします。</p>
+      <div className="row end">
+        <Button
+          variant="text"
+          onClick={() => {
+            dispatch({ type: 'setNotifyApp', id: appId, on: false });
+            notify(`${name}の通知はオフです`);
+            closeSheet();
+          }}
+        >
+          許可しない
+        </Button>
+        <Button
+          onClick={() => {
+            dispatch({ type: 'setNotifyApp', id: appId, on: true });
+            pushNotice({ ...payload, appId });
+            closeSheet();
+          }}
+        >
+          許可する
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** 通知を出す。全体の許可と、アプリごとの許可を確認し、未回答なら聞く */
+export function useNotifyRequest() {
+  const { state } = useAppState();
+  const { openSheet } = useUi();
+  return useCallback(
+    (appId: string, payload: Payload) => {
+      if (state.notifyPermission !== 'allowed') return;
+      if (SYSTEM_APPS.includes(appId) || state.notifyApps[appId] === true) {
+        pushNotice({ ...payload, appId });
+        return;
+      }
+      if (state.notifyApps[appId] === false) return;
+      openSheet(<AppNotifyAskSheet appId={appId} payload={payload} />);
+    },
+    [state, openSheet],
+  );
 }
 
 /** 起動時に「通知を許可しますか」を下からのシートで聞く（未回答の間は、ロック解除後に毎回聞く） */
@@ -56,6 +110,7 @@ export function NoticeHost() {
   const { openSheet, sheetOpen } = useUi();
   const { locked } = useLock();
   const now = useNow(15000);
+  const request = useNotifyRequest();
   const seen = useRef<Set<string> | null>(null);
   const asked = useRef(false);
 
@@ -74,25 +129,46 @@ export function NoticeHost() {
       seen.current = new Set(due.map(e => e.id));
       return;
     }
-    if (!notifyAllowed(state, 'calendar')) return;
     for (const e of due) {
       if (seen.current.has(e.id)) continue;
       seen.current.add(e.id);
-      pushNotice({ title: '予定の時間です', body: `${e.time}　${e.title}`, appId: 'calendar' });
+      request('calendar', { title: '予定の時間です', body: `${e.time}　${e.title}` });
     }
-  }, [now, state]);
+  }, [now, state, request]);
 
   return null;
 }
 
-/** 画面上部に出る通知バナー（数秒で消える。タップで関連アプリを開く） */
+/** アプリのアイコン（小さな色の丸）と名前 */
+function AppBadge({ appId, state }: { appId?: string; state: AppState }) {
+  const def = appId ? appById(state, appId) : undefined;
+  const sys = !def;
+  return (
+    <span className="notice-app">
+      <span className="notice-app-ic" style={{ background: def?.color ?? '#5f6368' }}>
+        <Icon name={def?.icon ?? 'notifications'} size={12} />
+      </span>
+      <span className="notice-app-name">{sys ? 'システム' : def.name}</span>
+    </span>
+  );
+}
+
+const ago = (t: number) => {
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return 'たった今';
+  if (m < 60) return `${m}分前`;
+  return new Date(t).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+};
+
+/** 画面上部のお知らせ（Android の「ヘッドアップ通知」風。数秒で消え、上にスワイプでも消せる） */
 export function NoticeBanner() {
   const { banner } = useNotices();
+  const { state } = useAppState();
   const { openApp } = useUi();
 
   useEffect(() => {
     if (!banner) return;
-    const t = window.setTimeout(dismissBanner, 4500);
+    const t = window.setTimeout(dismissBanner, 5000);
     return () => window.clearTimeout(t);
   }, [banner?.id]);
 
@@ -104,12 +180,12 @@ export function NoticeBanner() {
           className="notice-banner"
           role="status"
           aria-live="polite"
-          initial={{ y: -90, opacity: 0 }}
+          initial={{ y: -110, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -90, opacity: 0 }}
+          exit={{ y: -110, opacity: 0 }}
           transition={{ duration: DUR.medium, ease: EASE.decelerate }}
           drag="y"
-          dragConstraints={{ top: -120, bottom: 0 }}
+          dragConstraints={{ top: -140, bottom: 0 }}
           dragElastic={0.1}
           onDragEnd={(_, info) => {
             if (info.offset.y < -30) dismissBanner();
@@ -119,8 +195,9 @@ export function NoticeBanner() {
             dismissBanner();
           }}
         >
-          <span className="notice-ic">
-            <Icon name="notifications" size={20} />
+          <span className="notice-head">
+            <AppBadge appId={banner.appId} state={state} />
+            <span className="notice-time">{ago(banner.time)}</span>
           </span>
           <span className="notice-text">
             <b>{banner.title}</b>
@@ -132,16 +209,18 @@ export function NoticeBanner() {
   );
 }
 
-/** 通知センター（ホームの通知ボタンから下のシートで開く）。項目は左へスワイプで削除 */
+/** 通知センター（ホームの通知ボタンから下のシート）。アプリごとにまとめ、左へスワイプで削除 */
 export function NoticeSheet() {
   const { items } = useNotices();
+  const { state } = useAppState();
   const { openApp, closeSheet } = useUi();
 
   useEffect(() => {
     markAllRead();
   }, []);
 
-  const fmt = (t: number) => new Date(t).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+  const groups = new Map<string, Notice[]>();
+  for (const n of items) groups.set(n.appId ?? 'system', [...(groups.get(n.appId ?? 'system') ?? []), n]);
 
   return (
     <div className="form notice-sheet">
@@ -151,50 +230,50 @@ export function NoticeSheet() {
       ) : (
         <>
           <p className="ss">左にスワイプすると削除できます</p>
-          <ul className="notice-list">
+          <div className="notice-groups">
             <AnimatePresence initial={false}>
-              {items.map(n => (
-                <motion.li
-                  key={n.id}
-                  className="notice-swipe"
-                  layout
-                  exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-                  transition={{ duration: DUR.short }}
-                >
-                  <span className="notice-del" aria-hidden="true">
-                    <Icon name="delete" size={20} />
-                    削除
-                  </span>
-                  <motion.button
-                    type="button"
-                    className="notice-item"
-                    drag="x"
-                    dragConstraints={{ left: -160, right: 0 }}
-                    dragElastic={0.08}
-                    dragSnapToOrigin
-                    onDragEnd={(_, info) => {
-                      if (info.offset.x < -90) removeNotice(n.id);
-                    }}
-                    onClick={() => {
-                      if (n.appId) {
-                        closeSheet();
-                        openApp(n.appId);
-                      }
-                    }}
-                  >
-                    <span className="notice-ic">
-                      <Icon name="notifications" size={18} />
-                    </span>
-                    <span className="notice-text">
-                      <b>{n.title}</b>
-                      <small>{n.body}</small>
-                    </span>
-                    <time>{fmt(n.time)}</time>
-                  </motion.button>
-                </motion.li>
+              {[...groups.entries()].map(([app, list]) => (
+                <motion.section key={app} className="notice-group" layout exit={{ opacity: 0 }}>
+                  <AppBadge appId={app === 'system' ? undefined : app} state={state} />
+                  <ul className="notice-list">
+                    <AnimatePresence initial={false}>
+                      {list.map(n => (
+                        <motion.li key={n.id} className="notice-swipe" layout exit={{ opacity: 0, height: 0 }} transition={{ duration: DUR.short }}>
+                          <span className="notice-del" aria-hidden="true">
+                            <Icon name="delete" size={20} />
+                            削除
+                          </span>
+                          <motion.button
+                            type="button"
+                            className="notice-item"
+                            drag="x"
+                            dragConstraints={{ left: -160, right: 0 }}
+                            dragElastic={0.08}
+                            dragSnapToOrigin
+                            onDragEnd={(_, info) => {
+                              if (info.offset.x < -90) removeNotice(n.id);
+                            }}
+                            onClick={() => {
+                              if (n.appId) {
+                                closeSheet();
+                                openApp(n.appId);
+                              }
+                            }}
+                          >
+                            <span className="notice-text">
+                              <b>{n.title}</b>
+                              <small>{n.body}</small>
+                            </span>
+                            <time>{ago(n.time)}</time>
+                          </motion.button>
+                        </motion.li>
+                      ))}
+                    </AnimatePresence>
+                  </ul>
+                </motion.section>
               ))}
             </AnimatePresence>
-          </ul>
+          </div>
           <div className="row end">
             <Button variant="text" onClick={() => clearNotices()}>すべて消去</Button>
           </div>

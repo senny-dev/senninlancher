@@ -15,6 +15,14 @@ import { LockProvider } from './state/LockContext';
 import { WallpaperLayer } from './components/WallpaperLayer';
 import { MiniPlayer, MediaSync } from './components/MiniPlayer';
 import { NoticeBanner, NoticeHost } from './components/Notices';
+import { OsBridgeHost } from './components/OsBridge';
+
+const NAV_HEIGHT = { thin: 44, normal: 64, thick: 84 } as const;
+/** 画面幅に合わせたアイコン倍率（390px を基準に 0.9〜1.3） */
+const ICON_SCALE = { small: 0.85, normal: 1, large: 1.2 } as const;
+function autoIconScale() {
+  return Math.min(1.3, Math.max(0.9, window.innerWidth / 390));
+}
 
 function ThemeSync() {
   const { state } = useAppState();
@@ -23,7 +31,16 @@ function ThemeSync() {
     root.dataset.theme = state.theme;
     root.dataset.mode = state.mode;
     root.dataset.perf = resolvePerf(state.perfMode);
-  }, [state.theme, state.mode, state.perfMode]);
+    root.style.setProperty('--nav-h', `${NAV_HEIGHT[state.navBar]}px`);
+    const apply = () => {
+      const scale = state.iconSize === 'auto' ? autoIconScale() : ICON_SCALE[state.iconSize];
+      root.style.setProperty('--icon-scale', String(scale));
+    };
+    apply();
+    if (state.iconSize !== 'auto') return;
+    window.addEventListener('resize', apply);
+    return () => window.removeEventListener('resize', apply);
+  }, [state.theme, state.mode, state.perfMode, state.navBar, state.iconSize]);
   return null;
 }
 
@@ -45,6 +62,7 @@ export default function App() {
           <MediaSync />
           <NoticeHost />
           <NoticeBanner />
+          <OsBridgeHost />
           <MiniPlayer />
           <LockScreen />
         </UiProvider>

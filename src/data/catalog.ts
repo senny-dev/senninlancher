@@ -2,6 +2,7 @@ import type { AppDef, ThemeId, WidgetId, WidgetSize } from '../types';
 
 export const BUILTIN_APPS: AppDef[] = [
   { id: 'gallery', name: 'ギャラリー', icon: 'photo_library', color: '#ea4335', category: 'メディア', desc: '写真と動画をまとめて表示。日付順の一覧とアルバムで整理できます。', system: true },
+  { id: 'camera', name: 'カメラ', icon: 'photo_camera', color: '#3c4043', category: 'メディア', desc: 'カメラで撮影した写真は、写真フォルダに保存されます。' },
   { id: 'calendar', name: 'カレンダー', icon: 'calendar_month', color: '#1a73e8', category: '生産性', desc: '月表示のカレンダーで予定を追加・確認・削除できます。' },
   { id: 'imageviewer', name: '画像ビューア', icon: 'image', color: '#ea4335', category: 'メディア', desc: '画像を表示します。前後の画像に移動、拡大・回転ができます。' },
   { id: 'textviewer', name: 'テキストビューア', icon: 'article', color: '#4285f4', category: '生産性', desc: 'テキストファイルの内容を表示します。' },

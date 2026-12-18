@@ -35,7 +35,9 @@ export function IconButton({ icon, label, onClick, className }: { icon: string; 
 export function AppIcon({ icon, color, size = 56 }: { icon: string; color: string; size?: number }) {
   return (
     <span className="app-icon" style={{ '--app-color': color, '--ico': `${size}px` } as CSSProperties}>
-      <Icon name={icon} size={Math.round(size * 0.48)} />
+      <span className="app-icon-glyph">
+        <Icon name={icon} size={Math.round(size * 0.48)} />
+      </span>
     </span>
   );
 }

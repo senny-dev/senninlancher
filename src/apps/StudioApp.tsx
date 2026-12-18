@@ -5,6 +5,7 @@ import { useUi } from '../state/UiContext';
 import { AppIcon, Button, Icon, IconButton } from '../components/Controls';
 import { todayLabel, uid } from '../lib/format';
 import { TEMPLATES, buildDoc, parseParts, serializeParts, type ProjectParts } from '../lib/project';
+import { withOsBridge } from '../lib/osBridge';
 import type { AppFile } from '../types';
 
 type Tab = 'html' | 'css' | 'js';
@@ -19,7 +20,9 @@ function partsOf(f: AppFile): ProjectParts {
 }
 
 function docOf(f: AppFile, p: ProjectParts): string {
-  return f.kind === 'project' ? buildDoc(p) : buildDoc({ html: p.html, css: '', js: '' });
+  // 実行前に、<select> を OS のシートで選べるよう橋渡しを差し込む
+  const doc = f.kind === 'project' ? buildDoc(p) : buildDoc({ html: p.html, css: '', js: '' });
+  return withOsBridge(doc);
 }
 
 interface Draft {

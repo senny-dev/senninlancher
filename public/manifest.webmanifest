@@ -1,0 +1,18 @@
+{
+  "name": "Workspace OS",
+  "short_name": "Workspace",
+  "description": "ホーム画面、アプリ、ファイルをまとめたワークスペース",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8f9fd",
+  "theme_color": "#f8f9fd",
+  "lang": "ja",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

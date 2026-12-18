@@ -89,6 +89,12 @@ export interface AppState {
   notifyPermission: 'unset' | 'allowed' | 'denied';
   /** アプリごとの通知の許可（未設定は許可） */
   notifyApps: Record<string, boolean>;
+  /** ホームバーの厚さ */
+  navBar: 'thin' | 'normal' | 'thick';
+  /** アプリアイコンの大きさ: auto=画面幅に合わせる */
+  iconSize: 'auto' | 'small' | 'normal' | 'large';
+  /** カメラの許可: unset=未回答 / allowed / denied */
+  cameraPermission: 'unset' | 'allowed' | 'denied';
 }
 
 export interface PinState {

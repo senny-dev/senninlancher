@@ -15,6 +15,7 @@ import { FilesApp } from './FilesApp';
 import { ImageViewer, TextViewer, MusicPlayer, VideoPlayer, PdfViewer } from './Viewers';
 import { GalleryApp } from './GalleryApp';
 import { CalendarApp } from './CalendarApp';
+import { CameraApp } from './CameraApp';
 
 export const APP_VIEWS: Record<string, ComponentType> = {
   store: StoreApp,
@@ -35,6 +36,7 @@ export const APP_VIEWS: Record<string, ComponentType> = {
   files: FilesApp,
   gallery: GalleryApp,
   calendar: CalendarApp,
+  camera: CameraApp,
   imageviewer: ImageViewer,
   textviewer: TextViewer,
   musicplayer: MusicPlayer,

@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { deleteBlob, putBlob } from '../lib/db';
 import { LOCK_WALLPAPER_BLOB, WALLPAPER_BLOB } from '../components/WallpaperLayer';
-import { clearNotices } from '../lib/notices';
+import { clearNotices, pushNotice } from '../lib/notices';
 import { appById } from '../state/AppStateContext';
 import { PRESETS } from '../lib/wallpapers';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
@@ -16,8 +16,9 @@ import type { AppState, PerfMode, Wallpaper } from '../types';
 import { THEMES } from '../data/catalog';
 import { withViewTransition } from '../lib/transition';
 import { EASE, DUR } from '../lib/motion';
+import { getInstallPrompt, clearInstallPrompt } from '../lib/pwa';
 
-type SubPage = 'appearance' | 'animation' | 'wallpaper' | 'security' | 'notify' | 'home' | 'data' | 'about';
+type SubPage = 'appearance' | 'animation' | 'wallpaper' | 'security' | 'notify' | 'permissions' | 'screen' | 'navbar' | 'icons' | 'home' | 'data' | 'about';
 
 const ITEMS: { id: SubPage; title: string; icon: string; color: string; desc: (s: AppState) => string }[] = [
   { id: 'appearance', title: '外観', icon: 'palette', color: '#a142f4', desc: s => `${THEMES.find(t => t.id === s.theme)?.name ?? ''}・${s.mode === 'dark' ? 'ダーク' : 'ライト'}` },
@@ -25,6 +26,10 @@ const ITEMS: { id: SubPage; title: string; icon: string; color: string; desc: (s
   { id: 'wallpaper', title: '背景', icon: 'wallpaper', color: '#4285f4', desc: () => 'プリセットまたは画像を選択' },
   { id: 'security', title: '画面ロック（PIN）', icon: 'lock', color: '#ea4335', desc: s => (s.pin ? `${s.pin.len}桁のPINで保護中` : '未設定') },
   { id: 'notify', title: '通知', icon: 'notifications', color: '#ea4335', desc: s => (s.notifyPermission === 'allowed' ? '許可しています' : s.notifyPermission === 'denied' ? 'オフ' : '未設定') },
+  { id: 'permissions', title: 'アプリの権限', icon: 'shield', color: '#12b5cb', desc: s => `カメラ: ${s.cameraPermission === 'allowed' ? '許可' : s.cameraPermission === 'denied' ? '許可しない' : '未設定'}` },
+  { id: 'screen', title: '大画面にする', icon: 'fullscreen', color: '#1a73e8', desc: () => '全画面で表示' },
+  { id: 'navbar', title: 'ホームバーの厚さ', icon: 'height', color: '#7b1fa2', desc: s => NAV_LABEL[s.navBar] },
+  { id: 'icons', title: 'アイコンのサイズ', icon: 'apps', color: '#fa7b17', desc: s => ICON_LABEL[s.iconSize] },
   { id: 'home', title: 'ホーム', icon: 'home', color: '#fbbc04', desc: () => 'アプリの並び順・ウィジェット' },
   { id: 'data', title: 'データ', icon: 'database', color: '#5f6368', desc: () => 'すべてのデータを消去' },
   { id: 'about', title: '情報', icon: 'info', color: '#5f6368', desc: () => 'Workspace OS 2.1.0' },
@@ -37,6 +42,8 @@ const pageSlide: Variants = {
 };
 
 const PERF_LABEL: Record<PerfMode, string> = { auto: '自動', low: '軽量', full: '標準' };
+const NAV_LABEL: Record<'thin' | 'normal' | 'thick', string> = { thin: '薄い', normal: '標準', thick: '厚い' };
+const ICON_LABEL: Record<'auto' | 'small' | 'normal' | 'large', string> = { auto: '自動（画面に合わせる）', small: '小', normal: '標準', large: '大' };
 
 type WpTarget = 'home' | 'lock';
 
@@ -348,6 +355,7 @@ function NotifyPage() {
   const { notify } = useUi();
   const on = state.notifyPermission === 'allowed';
   const apps = state.installed.map(id => appById(state, id)).filter((a): a is NonNullable<typeof a> => !!a && a.id !== 'store');
+  const appLabel = (v: boolean | undefined) => (v === true ? '許可' : v === false ? '許可しない' : '未設定');
   return (
     <>
       <div className="settings-card">
@@ -364,13 +372,29 @@ function NotifyPage() {
             }}
           />
         </div>
+        <div className="settings-row">
+          <div className="grow">
+            <span>テスト送信</span>
+            <small>通知の見え方を確認します</small>
+          </div>
+          <Button
+            variant="tonal"
+            disabled={!on}
+            onClick={() => pushNotice({ appId: 'settings', title: 'テスト通知', body: 'これは通知のテストです' })}
+          >
+            送信
+          </Button>
+        </div>
       </div>
-      <p className="settings-sub-label">通知を許可するアプリ</p>
+      <p className="settings-sub-label">アプリごとの通知</p>
       <div className="settings-card">
         {apps.map(a => (
           <div key={a.id} className="settings-row">
-            <span className="grow">{a.name}</span>
-            <Switch checked={state.notifyApps[a.id] !== false} onChange={c => dispatch({ type: 'setNotifyApp', id: a.id, on: c })} />
+            <div className="grow">
+              <span>{a.name}</span>
+              <small>{appLabel(state.notifyApps[a.id])}</small>
+            </div>
+            <Switch checked={state.notifyApps[a.id] === true} onChange={c => dispatch({ type: 'setNotifyApp', id: a.id, on: c })} />
           </div>
         ))}
       </div>
@@ -383,6 +407,135 @@ function NotifyPage() {
     </>
   );
 }
+
+function PermissionsPage() {
+  const { state, dispatch } = useAppState();
+  const { notify } = useUi();
+  return (
+    <>
+      <p className="settings-sub-label">カメラ</p>
+      <div className="settings-card">
+        <div className="settings-row">
+          <div className="grow">
+            <span>カメラを許可</span>
+            <small>{state.cameraPermission === 'allowed' ? '許可しています' : state.cameraPermission === 'denied' ? '許可していません' : '未設定（カメラを開くと確認します）'}</small>
+          </div>
+          <Switch
+            checked={state.cameraPermission === 'allowed'}
+            onChange={c => {
+              dispatch({ type: 'setCameraPermission', permission: c ? 'allowed' : 'denied' });
+              notify(c ? 'カメラを許可しました' : 'カメラを許可しませんでした');
+            }}
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ScreenPage() {
+  const [full, setFull] = useState(() => !!document.fullscreenElement);
+  const [unsupported] = useState(() => !document.documentElement.requestFullscreen);
+  const { notify } = useUi();
+
+  useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  const toggle = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      notify('この環境では全画面にできません');
+    }
+  };
+
+  return (
+    <div className="settings-card">
+      <div className="settings-row">
+        <div className="grow">
+          <span>大画面にする</span>
+          <small>{unsupported ? 'この端末・ブラウザは全画面に対応していません' : full ? '全画面で表示しています' : 'ボタンを押すと全画面で表示します'}</small>
+        </div>
+        <Button onClick={toggle} disabled={unsupported}>{full ? '全画面を終了' : '全画面で表示する'}</Button>
+      </div>
+    </div>
+  );
+}
+
+function IconSizePage() {
+  const { state, dispatch } = useAppState();
+  const opts: { id: 'auto' | 'small' | 'normal' | 'large'; note: string }[] = [
+    { id: 'auto', note: '画面の幅に合わせて大きさを変えます' },
+    { id: 'small', note: 'アイコンを小さくします' },
+    { id: 'normal', note: '標準の大きさ' },
+    { id: 'large', note: 'アイコンを大きくします（見やすさ優先）' },
+  ];
+  return (
+    <>
+      <p className="settings-sub-label">アプリアイコンの大きさ</p>
+      <div className="settings-card">
+        {opts.map(o => (
+          <button
+            key={o.id}
+            type="button"
+            className="settings-row"
+            aria-pressed={state.iconSize === o.id}
+            onClick={() => dispatch({ type: 'setIconSize', iconSize: o.id })}
+            style={{ width: '100%', background: 'none', border: 0, textAlign: 'left', cursor: 'pointer' }}
+          >
+            <div className="grow">
+              <span>{ICON_LABEL[o.id]}</span>
+              <small>{o.note}</small>
+            </div>
+            {state.iconSize === o.id && <Icon name="check" size={20} />}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function NavBarPage() {
+  const { state, dispatch } = useAppState();
+  const opts: { id: 'thin' | 'normal' | 'thick'; h: number }[] = [
+    { id: 'thin', h: 44 },
+    { id: 'normal', h: 64 },
+    { id: 'thick', h: 84 },
+  ];
+  return (
+    <>
+      <p className="settings-sub-label">ホームバーの厚さ</p>
+      <div className="settings-card">
+        {opts.map(o => (
+          <button
+            key={o.id}
+            type="button"
+            className="settings-row"
+            aria-pressed={state.navBar === o.id}
+            onClick={() => dispatch({ type: 'setNavBar', navBar: o.id })}
+            style={{ width: '100%', background: 'none', border: 0, textAlign: 'left', cursor: 'pointer' }}
+          >
+            <div className="grow">
+              <span>{NAV_LABEL[o.id]}</span>
+              <small>高さ {o.h}px</small>
+            </div>
+            {state.navBar === o.id && <Icon name="check" size={20} />}
+          </button>
+        ))}
+      </div>
+      <div className="settings-card" aria-hidden="true" style={{ padding: 12 }}>
+        <div className="navbar-preview" style={{ height: NAV_PREVIEW[state.navBar] }}>
+          <span className="navbar-preview-bar" />
+        </div>
+      </div>
+    </>
+  );
+}
+const NAV_PREVIEW = { thin: 44, normal: 64, thick: 84 } as const;
 
 function HomePage() {
   const { state, dispatch } = useAppState();
@@ -439,13 +592,53 @@ function DataPage() {
 }
 
 function AboutPage() {
+  const { notify } = useUi();
+  const [canInstall, setCanInstall] = useState(() => !!getInstallPrompt());
+  const [installed, setInstalled] = useState(() => window.matchMedia?.('(display-mode: standalone)').matches ?? false);
+
+  useEffect(() => {
+    const onReady = () => setCanInstall(!!getInstallPrompt());
+    const onInstalled = () => {
+      setInstalled(true);
+      setCanInstall(false);
+    };
+    window.addEventListener('pwa-installable', onReady);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('pwa-installable', onReady);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const install = async () => {
+    const prompt = getInstallPrompt();
+    if (!prompt) return;
+    await prompt.prompt();
+    const choice = await prompt.userChoice;
+    if (choice.outcome === 'accepted') notify('アプリとして追加しました');
+    setInstalled(false);
+    setCanInstall(false);
+    clearInstallPrompt();
+  };
+
   return (
-    <div className="settings-card">
-      <div className="settings-row">
-        <span className="grow">Workspace OS</span>
-        <span className="sub">2.1.0</span>
+    <>
+      <div className="settings-card">
+        <div className="settings-row">
+          <span className="grow">Workspace OS</span>
+          <span className="sub">2.1.0</span>
+        </div>
       </div>
-    </div>
+      <div className="settings-card">
+        <div className="settings-row">
+          <div className="grow">
+            <span>アプリとして追加</span>
+            <small>{installed ? 'アプリとして開いています' : canInstall ? 'ホーム画面に追加して、アプリのように開けます' : 'ブラウザのメニューから「ホーム画面に追加」で追加できます'}</small>
+          </div>
+          <Button variant="tonal" disabled={!canInstall} onClick={install}>追加</Button>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -455,6 +648,10 @@ const PAGE_VIEW: Record<SubPage, () => JSX.Element> = {
   wallpaper: WallpaperPage,
   security: SecurityPage,
   notify: NotifyPage,
+  permissions: PermissionsPage,
+  screen: ScreenPage,
+  navbar: NavBarPage,
+  icons: IconSizePage,
   home: HomePage,
   data: DataPage,
   about: AboutPage,
