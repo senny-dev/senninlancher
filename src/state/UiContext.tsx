@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 type Kind = 'sheet' | 'app';
 
+export const MAX_RUNNING = 6;
+
 export interface Origin {
   x: number;
   y: number;
@@ -40,7 +42,12 @@ interface UiValue {
   origin: Origin | null;
   openApp: (id: string, origin?: Origin) => void;
   closeApp: () => void;
-  recent: string[];
+  running: string[];
+  recentsOpen: boolean;
+  openRecents: () => void;
+  closeRecents: () => void;
+  killApp: (id: string) => void;
+  goBack: () => void;
   toast: Toast | null;
   notify: (message: string, action?: ToastAction) => void;
   clearToast: () => void;
@@ -61,7 +68,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [appId, setAppId] = useState<string | null>(null);
   const [appOpen, setAppOpen] = useState(false);
   const [origin, setOrigin] = useState<Origin | null>(null);
-  const [recent, setRecent] = useState<string[]>([]);
+  const [running, setRunning] = useState<string[]>([]);
+  const [recentsOpen, setRecentsOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
 
@@ -103,57 +111,6 @@ export function UiProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  useEffect(() => {
-    try {
-      history.pushState({ trap: true }, '');
-    } catch {}
-
-    const onPop = () => {
-      if (ignorePop.current > 0) {
-        ignorePop.current--;
-        return;
-      }
-      if (resolver.current) {
-        answer(false);
-        try {
-          history.pushState({ trap: true }, '');
-        } catch {}
-        return;
-      }
-      const top = stack.current.pop();
-      if (top === 'sheet') setSheetOpen(false);
-      else if (top === 'app') setAppOpen(false);
-      else {
-        try {
-          history.pushState({ trap: true }, '');
-        } catch {}
-      }
-    };
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (resolver.current) {
-        answer(false);
-        return;
-      }
-      const top = stack.current.at(-1);
-      if (top === 'sheet') {
-        setSheetOpen(false);
-        popEntry('sheet');
-      } else if (top === 'app') {
-        setAppOpen(false);
-        popEntry('app');
-      }
-    };
-
-    addEventListener('popstate', onPop);
-    addEventListener('keydown', onKey);
-    return () => {
-      removeEventListener('popstate', onPop);
-      removeEventListener('keydown', onKey);
-    };
-  }, [popEntry, answer]);
-
   const openSheet = useCallback(
     (node: ReactNode) => {
       setSheetNode(node);
@@ -172,7 +129,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     (id: string, o?: Origin) => {
       setAppId(id);
       setOrigin(o ?? null);
-      setRecent(r => [id, ...r.filter(x => x !== id)].slice(0, 12));
+      setRunning(r => [id, ...r.filter(x => x !== id)].slice(0, MAX_RUNNING));
       if (!stack.current.includes('app')) pushEntry('app');
       setAppOpen(true);
     },
@@ -183,6 +140,43 @@ export function UiProvider({ children }: { children: ReactNode }) {
     setAppOpen(false);
     popEntry('app');
   }, [popEntry]);
+
+  const openRecents = useCallback(() => setRecentsOpen(true), []);
+  const closeRecents = useCallback(() => setRecentsOpen(false), []);
+
+  const killApp = useCallback(
+    (id: string) => {
+      setRunning(r => r.filter(x => x !== id));
+      if (appOpen && appId === id) {
+        setAppOpen(false);
+        popEntry('app');
+      }
+    },
+    [appId, appOpen, popEntry],
+  );
+
+  const goBack = useCallback(() => {
+    if (dialog) {
+      answer(false);
+      return;
+    }
+    if (sheetOpen) {
+      closeSheet();
+      return;
+    }
+    if (recentsOpen) {
+      setRecentsOpen(false);
+      return;
+    }
+    if (appOpen) {
+      const prev = running.find(id => id !== appId);
+      if (prev) {
+        openApp(prev);
+        return;
+      }
+      closeApp();
+    }
+  }, [dialog, sheetOpen, recentsOpen, appOpen, running, appId, answer, closeSheet, openApp, closeApp]);
 
   const clearToast = useCallback(() => {
     window.clearTimeout(toastTimer.current);
@@ -195,14 +189,50 @@ export function UiProvider({ children }: { children: ReactNode }) {
     toastTimer.current = window.setTimeout(() => setToast(null), 3800);
   }, []);
 
+  useEffect(() => {
+    try {
+      history.pushState({ trap: true }, '');
+    } catch {}
+
+    const onPop = () => {
+      if (ignorePop.current > 0) {
+        ignorePop.current--;
+        return;
+      }
+      if (resolver.current) {
+        answer(false);
+      } else {
+        const top = stack.current.pop();
+        if (top === 'sheet') setSheetOpen(false);
+        else if (top === 'app') setAppOpen(false);
+        else setRecentsOpen(false);
+      }
+      try {
+        history.pushState({ trap: true }, '');
+      } catch {}
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') goBack();
+    };
+
+    addEventListener('popstate', onPop);
+    addEventListener('keydown', onKey);
+    return () => {
+      removeEventListener('popstate', onPop);
+      removeEventListener('keydown', onKey);
+    };
+  }, [answer, goBack]);
+
   const value = useMemo<UiValue>(
     () => ({
       sheetNode, sheetOpen, openSheet, closeSheet,
       appId, appOpen, origin, openApp, closeApp,
-      recent, toast, notify, clearToast,
+      running, recentsOpen, openRecents, closeRecents, killApp, goBack,
+      toast, notify, clearToast,
       dialog, confirm, answer,
     }),
-    [sheetNode, sheetOpen, openSheet, closeSheet, appId, appOpen, origin, openApp, closeApp, recent, toast, notify, clearToast, dialog, confirm, answer],
+    [sheetNode, sheetOpen, openSheet, closeSheet, appId, appOpen, origin, openApp, closeApp, running, recentsOpen, openRecents, closeRecents, killApp, goBack, toast, notify, clearToast, dialog, confirm, answer],
   );
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;

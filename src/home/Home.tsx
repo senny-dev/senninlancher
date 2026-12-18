@@ -1,13 +1,15 @@
-import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { appById, installedOrdered, useAppState } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
 import { useNow } from '../lib/hooks';
 import { timeLabel } from '../lib/format';
-import { IconButton } from '../components/Controls';
+import { Icon, IconButton } from '../components/Controls';
 import { AddShortcutSheet, ThemeSheet, WidgetPickerSheet } from '../sheets/Sheets';
 import { CalendarSheet } from '../sheets/CalendarSheet';
-import { AppGrid } from './AppGrid';
+import { AppPages, ROW_GAP, TILE_H, clampN, colsFor } from './AppGrid';
 import { WidgetBoard } from './WidgetBoard';
+import type { AppDef } from '../types';
 
 function HeaderClock() {
   const { openSheet } = useUi();
@@ -20,14 +22,49 @@ function HeaderClock() {
   );
 }
 
-const EDIT_SAFE = '.tile,.widget,.edit-bar,.widget-add,.pager-dots';
+const EDIT_SAFE = '.tile,.widget,.edit-bar,.widget-add,.widget-empty,.pager-dots';
 
 export function Home() {
+  const { state } = useAppState();
   const { openSheet } = useUi();
   const [editing, setEditing] = useState(false);
+  const [page, setPage] = useState(0);
+  const [grid, setGrid] = useState({ cols: colsFor(window.innerWidth), rows: 4 });
+  const pagerRef = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
   const origin = useRef({ x: 0, y: 0 });
   const cancelPress = () => window.clearTimeout(timer.current);
+
+  const apps = installedOrdered(state)
+    .map(id => appById(state, id))
+    .filter((a): a is AppDef => a !== undefined);
+  const perPage = grid.cols * grid.rows;
+  const appPageCount = Math.max(1, Math.ceil(apps.length / perPage));
+  const pageCount = 1 + appPageCount;
+
+  useEffect(() => {
+    const el = pagerRef.current;
+    if (!el) return;
+    const measure = () =>
+      setGrid({
+        cols: colsFor(window.innerWidth),
+        rows: clampN(Math.floor((el.clientHeight + ROW_GAP) / (TILE_H + ROW_GAP)), 2, 6),
+      });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const onScroll = () => {
+    const el = pagerRef.current;
+    if (el && el.clientWidth) setPage(Math.round(el.scrollLeft / el.clientWidth));
+  };
+
+  const goTo = (i: number) => {
+    const el = pagerRef.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
     if (editing || (e.target as HTMLElement).closest('button,.tile,.widget,.edit-bar')) return;
@@ -96,8 +133,31 @@ export function Home() {
         )}
       </AnimatePresence>
 
-      <WidgetBoard editing={editing} onEnterEdit={() => setEditing(true)} />
-      <AppGrid editing={editing} />
+      <div ref={pagerRef} className="pager" onScroll={onScroll}>
+        <section className="page page-widgets" aria-label="ウィジェット">
+          <WidgetBoard editing={editing} onEnterEdit={() => setEditing(true)} />
+          {!state.widgets.length && !editing && (
+            <button type="button" className="widget-empty" onClick={() => openSheet(<WidgetPickerSheet />)}>
+              <Icon name="add" />
+              ウィジェットを追加
+            </button>
+          )}
+        </section>
+        <AppPages apps={apps} editing={editing} cols={grid.cols} rows={grid.rows} />
+      </div>
+
+      <div className="pager-dots" aria-label="ページ">
+        {Array.from({ length: pageCount }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            className={i === page ? 'on' : ''}
+            aria-label={i === 0 ? 'ウィジェットのページ' : `アプリ ${i} ページ目`}
+            aria-current={i === page}
+            onClick={() => goTo(i)}
+          />
+        ))}
+      </div>
     </main>
   );
 }

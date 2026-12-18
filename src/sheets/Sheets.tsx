@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
-import { appById, installedOrdered, useAppState } from '../state/AppStateContext';
+import { appById, useAppState } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
 import { useAppActions } from '../state/useAppActions';
 import { withViewTransition } from '../lib/transition';
@@ -155,42 +155,6 @@ export function AppActionSheet({ id }: { id: string }) {
           {app.url ? 'ショートカットを削除' : 'アンインストール'}
         </motion.button>
       )}
-    </>
-  );
-}
-
-export function AppSwitcherSheet() {
-  const { state } = useAppState();
-  const { recent, closeSheet, openApp } = useUi();
-  const pool = [...recent, ...installedOrdered(state).filter(id => !recent.includes(id))].filter(id => state.installed.includes(id));
-  const apps = pool
-    .map(id => appById(state, id))
-    .filter((a): a is AppDef => a !== undefined && !a.url)
-    .slice(0, 12);
-  return (
-    <>
-      <h3 className="st">アプリを切り替え</h3>
-      <p className="ss">最近使ったアプリ</p>
-      <div className="switcher-list">
-        {apps.map((a, i) => (
-          <motion.button
-            key={a.id}
-            type="button"
-            className="switcher-item"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.03 }}
-            whileTap={{ scale: 0.96 }}
-            onClick={() => {
-              closeSheet();
-              openApp(a.id);
-            }}
-          >
-            <AppIcon icon={a.icon} color={a.color} size={38} />
-            <span>{a.name}</span>
-          </motion.button>
-        ))}
-      </div>
     </>
   );
 }
