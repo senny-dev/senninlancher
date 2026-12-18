@@ -1,0 +1,38 @@
+export type ThemeId = 'blue' | 'teal' | 'purple' | 'coral';
+export type Mode = 'light' | 'dark';
+export type WidgetId = 'date' | 'clock' | 'notes' | 'tasks';
+
+export interface AppDef {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  category: string;
+  desc: string;
+  system?: boolean;
+  url?: string;
+}
+
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  updated: string;
+}
+
+export interface Todo {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface AppState {
+  theme: ThemeId;
+  mode: Mode;
+  installed: string[];
+  custom: AppDef[];
+  notes: Note[];
+  todos: Todo[];
+  widgets: WidgetId[];
+  appOrder: string[] | null;
+}

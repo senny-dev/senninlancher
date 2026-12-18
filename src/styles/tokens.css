@@ -1,0 +1,61 @@
+:root {
+  --surface: #f8f9fd;
+  --surface-1: #f2f5fa;
+  --surface-2: #ecf0f7;
+  --surface-3: #e6eaf2;
+  --surface-4: #e0e4ec;
+  --on-surface: #1b1b1f;
+  --on-variant: #44474e;
+  --outline: #74777f;
+  --outline-v: #c4c6d0;
+  --err: #b3261e;
+  --err-c: #f9dedc;
+  --on-err-c: #410e0b;
+  --scrim: rgba(14, 18, 28, 0.34);
+  --primary: #0b57d0;
+  --on-primary: #fff;
+  --pc: #d3e3fd;
+  --on-pc: #041e49;
+  --sc: #d7e3f7;
+  --on-sc: #101c2b;
+  --inv-s: #303034;
+  --inv-on: #f2f0f4;
+  --glass-edge: rgba(255, 255, 255, 0.7);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: light;
+}
+
+html[data-mode='dark'] {
+  --surface: #111318;
+  --surface-1: #191c20;
+  --surface-2: #1d2024;
+  --surface-3: #282a2f;
+  --surface-4: #33353a;
+  --on-surface: #e2e2e9;
+  --on-variant: #c4c6d0;
+  --outline: #8e9099;
+  --outline-v: #44474e;
+  --err: #f2b8b5;
+  --err-c: #8c1d18;
+  --on-err-c: #f9dedc;
+  --scrim: rgba(0, 0, 0, 0.56);
+  --inv-s: #e2e2e9;
+  --inv-on: #2e3036;
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  color-scheme: dark;
+}
+
+html[data-theme='teal'] { --primary: #006a60; --on-primary: #fff; --pc: #9ef2e4; --on-pc: #00201c; --sc: #cce8e2; --on-sc: #05201c; }
+html[data-theme='purple'] { --primary: #6750a4; --on-primary: #fff; --pc: #eaddff; --on-pc: #21005d; --sc: #e8def8; --on-sc: #1d192b; }
+html[data-theme='coral'] { --primary: #a23e1a; --on-primary: #fff; --pc: #ffdbcf; --on-pc: #380d00; --sc: #ffdbcf; --on-sc: #2c150e; }
+
+html[data-mode='dark'][data-theme='blue'] { --primary: #a8c7fa; --on-primary: #062e6f; --pc: #0842a0; --on-pc: #d3e3fd; --sc: #3b4858; --on-sc: #d7e3f7; }
+html[data-mode='dark'][data-theme='teal'] { --primary: #82d5c8; --on-primary: #003731; --pc: #005048; --on-pc: #9ef2e4; --sc: #334b47; --on-sc: #cce8e2; }
+html[data-mode='dark'][data-theme='purple'] { --primary: #d0bcff; --on-primary: #381e72; --pc: #4f378b; --on-pc: #eaddff; --sc: #4a4458; --on-sc: #e8def8; }
+html[data-mode='dark'][data-theme='coral'] { --primary: #ffb59b; --on-primary: #5b1a00; --pc: #812804; --on-pc: #ffdbcf; --sc: #5d4036; --on-sc: #ffdbcf; }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--ease-out);
+}
