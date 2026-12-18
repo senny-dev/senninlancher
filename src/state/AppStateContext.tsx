@@ -28,7 +28,9 @@ export type Action =
   | { type: 'deleteProject'; id: string }
   | { type: 'saveFile'; file: AppFile }
   | { type: 'deleteFile'; id: string }
-  | { type: 'reset' };
+  | { type: 'reset' }
+  | { type: 'addPage0App'; id: string }
+  | { type: 'removePage0App'; id: string };
 
 function isArray<T>(v: unknown): v is T[] {
   return Array.isArray(v);
@@ -40,6 +42,16 @@ function systemMode(): Mode {
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function migrateProject(p: Record<string, unknown>): Project {
+  return {
+    id: String(p.id),
+    name: typeof p.name === 'string' ? p.name : '無題のアプリ',
+    html: typeof p.html === 'string' ? p.html : typeof p.code === 'string' ? p.code : '',
+    css: typeof p.css === 'string' ? p.css : '',
+    js: typeof p.js === 'string' ? p.js : '',
+  };
 }
 
 function sanitize(raw: Record<string, unknown>): AppState {
@@ -63,9 +75,10 @@ function sanitize(raw: Record<string, unknown>): AppState {
     perfMode: raw.perfMode === 'low' || raw.perfMode === 'full' ? raw.perfMode : 'auto',
     widgetSizes: raw.gridVersion === 2 && isRecord(raw.widgetSizes) ? (raw.widgetSizes as AppState['widgetSizes']) : {},
     gridVersion: 2,
-    projects: isArray<Project>(raw.projects) ? raw.projects : [],
+    projects: isArray<Record<string, unknown>>(raw.projects) ? raw.projects.map(migrateProject) : [],
     files: isArray<AppFile>(raw.files) ? raw.files : [],
     seed: 2,
+    page0Apps: isArray<string>(raw.page0Apps) ? raw.page0Apps : [],
   };
 }
 
@@ -87,9 +100,10 @@ function reducer(s: AppState, a: Action): AppState {
     case 'install':
       return s.installed.includes(a.id) ? s : { ...s, installed: [...s.installed, a.id] };
     case 'uninstall':
-      return { ...s, installed: s.installed.filter(x => x !== a.id), custom: s.custom.filter(x => x.id !== a.id) };
+      return { ...s, installed: s.installed.filter(x => x !== a.id), custom: s.custom.filter(x => x.id !== a.id), page0Apps: s.page0Apps.filter(x => x !== a.id) };
     case 'restore': {
-      const custom = a.app.url && !s.custom.some(c => c.id === a.app.id) ? [...s.custom, a.app] : s.custom;
+      const isBuiltin = BUILTIN_APPS.some(b => b.id === a.app.id);
+      const custom = !isBuiltin && !s.custom.some(c => c.id === a.app.id) ? [...s.custom, a.app] : s.custom;
       const installed = s.installed.includes(a.app.id) ? s.installed : [...s.installed, a.app.id];
       return { ...s, custom, installed };
     }
@@ -123,7 +137,12 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, perfMode: a.mode };
     case 'saveProject': {
       const exists = s.projects.some(p => p.id === a.project.id);
-      return { ...s, projects: exists ? s.projects.map(p => (p.id === a.project.id ? a.project : p)) : [...s.projects, a.project] };
+      const appId = `proj-${a.project.id}`;
+      return {
+        ...s,
+        projects: exists ? s.projects.map(p => (p.id === a.project.id ? a.project : p)) : [...s.projects, a.project],
+        custom: s.custom.map(c => (c.id === appId ? { ...c, name: a.project.name } : c)),
+      };
     }
     case 'deleteProject': {
       const appId = `proj-${a.id}`;
@@ -132,8 +151,13 @@ function reducer(s: AppState, a: Action): AppState {
         projects: s.projects.filter(p => p.id !== a.id),
         custom: s.custom.filter(c => c.id !== appId),
         installed: s.installed.filter(x => x !== appId),
+        page0Apps: s.page0Apps.filter(x => x !== appId),
       };
     }
+    case 'addPage0App':
+      return s.page0Apps.includes(a.id) ? s : { ...s, page0Apps: [...s.page0Apps, a.id] };
+    case 'removePage0App':
+      return { ...s, page0Apps: s.page0Apps.filter(x => x !== a.id) };
     case 'saveFile': {
       const exists = s.files.some(f => f.id === a.file.id);
       return { ...s, files: exists ? s.files.map(f => (f.id === a.file.id ? a.file : f)) : [...s.files, a.file] };

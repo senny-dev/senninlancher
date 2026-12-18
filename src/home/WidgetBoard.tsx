@@ -1,8 +1,8 @@
 import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useAppState } from '../state/AppStateContext';
+import { appById, useAppState } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
-import { Icon } from '../components/Controls';
+import { AppIcon, Icon } from '../components/Controls';
 import { WIDGET_META } from '../data/catalog';
 import { WIDGET_BODY } from './widgets';
 import { WidgetPickerSheet } from '../sheets/Sheets';
@@ -12,7 +12,7 @@ import { GAP, MIN_H, MIN_W, SUB_ROW, clampN, type Placed } from '../lib/layout';
 import type { WidgetId } from '../types';
 
 interface Preview {
-  id: WidgetId;
+  id: string;
   wpx: number;
   hpx: number;
 }
@@ -21,7 +21,7 @@ interface HandleProps {
   id: WidgetId;
   n: number;
   rows: number;
-  onPreview: (id: WidgetId, wpx: number, hpx: number) => void;
+  onPreview: (id: string, wpx: number, hpx: number) => void;
   onCommit: (id: WidgetId, w: number, h: number) => void;
   onCancel: () => void;
 }
@@ -85,6 +85,11 @@ interface WidgetPagesProps {
   onEnterEdit: () => void;
 }
 
+const place = (p: Placed): CSSProperties => ({
+  gridColumn: `${p.col + 1} / span ${p.w}`,
+  gridRow: `${p.row + 1} / span ${p.h}`,
+});
+
 export function WidgetPages({ pages, n, rows, editing, onEnterEdit }: WidgetPagesProps) {
   const { state, dispatch } = useAppState();
   const { openApp, openSheet, confirm } = useUi();
@@ -92,13 +97,112 @@ export function WidgetPages({ pages, n, rows, editing, onEnterEdit }: WidgetPage
   const [preview, setPreview] = useState<Preview | null>(null);
   const low = isLow();
   const cancelPress = () => window.clearTimeout(pressTimer.current);
-  const onPreview = (id: WidgetId, wpx: number, hpx: number) => setPreview({ id, wpx, hpx });
+  const onPreview = (id: string, wpx: number, hpx: number) => setPreview({ id, wpx, hpx });
   const onCommit = (id: WidgetId, w: number, h: number) => {
     dispatch({ type: 'setWidgetSize', id, size: { w, h } });
     setPreview(null);
   };
   const onCancel = () => setPreview(null);
-  const empty = state.widgets.length === 0;
+  const empty = pages.every(list => list.length === 0);
+
+  const renderWidget = (p: Placed, index: number) => {
+    const id = p.id as WidgetId;
+    const Body = WIDGET_BODY[id];
+    const meta = WIDGET_META[id];
+    const pv = preview && preview.id === id ? preview : null;
+    const link = meta.openApp && !editing ? meta.openApp : undefined;
+    const wiggle = editing && !low;
+    const sizeStyle: CSSProperties = pv ? { width: pv.wpx, height: pv.hpx, justifySelf: 'start', alignSelf: 'start', zIndex: 5 } : {};
+    return (
+      <motion.div
+        key={p.key}
+        layout={!pv}
+        className={`widget w-${id} ${editing ? 'editing' : ''} ${link ? 'link' : ''}`}
+        style={{ ...place(p), ...sizeStyle }}
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1, rotate: wiggle ? [-0.4, 0.4, -0.4] : 0 }}
+        exit={{ opacity: 0, scale: 0.94 }}
+        transition={{
+          ...enter,
+          delay: editing ? 0 : Math.min(index * 0.04, 0.2),
+          rotate: wiggle ? { duration: 0.3, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' } : { duration: 0.2 },
+        }}
+        whileTap={link ? { scale: 0.98 } : undefined}
+        onClick={link ? () => openApp(link) : undefined}
+        onPointerDown={() => {
+          if (editing) return;
+          pressTimer.current = window.setTimeout(() => {
+            navigator.vibrate?.(14);
+            onEnterEdit();
+          }, 500);
+        }}
+        onPointerUp={cancelPress}
+        onPointerLeave={cancelPress}
+        onPointerCancel={cancelPress}
+      >
+        <Body />
+        {editing && (
+          <>
+            <motion.button
+              type="button"
+              className="widget-remove"
+              aria-label={`${meta.name}を削除`}
+              initial={{ scale: 0 }}
+              animate={{ scale: 1, transition: { duration: DUR.short } }}
+              whileTap={{ scale: 0.88 }}
+              onClick={async e => {
+                e.stopPropagation();
+                const ok = await confirm({ title: 'ウィジェットを削除', message: `「${meta.name}」をホームから削除します。`, confirmLabel: '削除', danger: true });
+                if (ok) dispatch({ type: 'removeWidget', id });
+              }}
+            >
+              <Icon name="close" size={16} />
+            </motion.button>
+            <ResizeHandle id={id} n={n} rows={rows} onPreview={onPreview} onCommit={onCommit} onCancel={onCancel} />
+          </>
+        )}
+      </motion.div>
+    );
+  };
+
+  const renderApp = (p: Placed, index: number) => {
+    const app = appById(state, p.id);
+    if (!app) return null;
+    return (
+      <motion.div
+        key={p.key}
+        layout
+        className={`mixed-app ${editing ? 'editing' : ''}`}
+        style={place(p)}
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.6 }}
+        transition={{ ...enter, delay: Math.min(index * 0.03, 0.2) }}
+        onClick={e => {
+          if (!editing) openApp(app.id, { x: e.clientX, y: e.clientY });
+        }}
+      >
+        <AppIcon icon={app.icon} color={app.color} />
+        <span className="label">{app.name}</span>
+        {editing && (
+          <motion.button
+            type="button"
+            className="mixed-x"
+            aria-label={`${app.name}をページから外す`}
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            whileTap={{ scale: 0.88 }}
+            onClick={e => {
+              e.stopPropagation();
+              dispatch({ type: 'removePage0App', id: app.id });
+            }}
+          >
+            <Icon name="close" size={14} />
+          </motion.button>
+        )}
+      </motion.div>
+    );
+  };
 
   return (
     <>
@@ -106,7 +210,8 @@ export function WidgetPages({ pages, n, rows, editing, onEnterEdit }: WidgetPage
         <section
           key={pi}
           className="page page-widgets"
-          aria-label={`ウィジェット ${pi + 1} ページ目`}
+          data-first={pi === 0 ? '' : undefined}
+          aria-label={`ホーム ${pi + 1} ページ目`}
           style={{ '--n': n, '--r': rows, '--sub-row': `${SUB_ROW}px`, '--gap': `${GAP}px` } as CSSProperties}
         >
           {pi === 0 && empty && !editing && (
@@ -116,66 +221,7 @@ export function WidgetPages({ pages, n, rows, editing, onEnterEdit }: WidgetPage
             </button>
           )}
           <AnimatePresence mode="popLayout">
-            {list.map((p, index) => {
-              const Body = WIDGET_BODY[p.id];
-              const meta = WIDGET_META[p.id];
-              const pv = preview && preview.id === p.id ? preview : null;
-              const link = meta.openApp && !editing ? meta.openApp : undefined;
-              const wiggle = editing && !low;
-              const sizeStyle: CSSProperties = pv
-                ? { width: pv.wpx, height: pv.hpx, justifySelf: 'start', alignSelf: 'start', zIndex: 5 }
-                : {};
-              return (
-                <motion.div
-                  key={p.id}
-                  layout={!pv}
-                  className={`widget w-${p.id} ${editing ? 'editing' : ''} ${link ? 'link' : ''}`}
-                  style={{ gridColumn: `${p.col + 1} / span ${p.w}`, gridRow: `${p.row + 1} / span ${p.h}`, ...sizeStyle }}
-                  initial={{ opacity: 0, scale: 0.94 }}
-                  animate={{ opacity: 1, scale: 1, rotate: wiggle ? [-0.4, 0.4, -0.4] : 0 }}
-                  exit={{ opacity: 0, scale: 0.94 }}
-                  transition={{
-                    ...enter,
-                    delay: editing ? 0 : Math.min(index * 0.04, 0.2),
-                    rotate: wiggle ? { duration: 0.3, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' } : { duration: 0.2 },
-                  }}
-                  whileTap={link ? { scale: 0.98 } : undefined}
-                  onClick={link ? () => openApp(link) : undefined}
-                  onPointerDown={() => {
-                    if (editing) return;
-                    pressTimer.current = window.setTimeout(() => {
-                      navigator.vibrate?.(14);
-                      onEnterEdit();
-                    }, 500);
-                  }}
-                  onPointerUp={cancelPress}
-                  onPointerLeave={cancelPress}
-                  onPointerCancel={cancelPress}
-                >
-                  <Body />
-                  {editing && (
-                    <>
-                      <motion.button
-                        type="button"
-                        className="widget-remove"
-                        aria-label={`${meta.name}を削除`}
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1, transition: { duration: DUR.short } }}
-                        whileTap={{ scale: 0.88 }}
-                        onClick={async e => {
-                          e.stopPropagation();
-                          const ok = await confirm({ title: 'ウィジェットを削除', message: `「${meta.name}」をホームから削除します。`, confirmLabel: '削除', danger: true });
-                          if (ok) dispatch({ type: 'removeWidget', id: p.id });
-                        }}
-                      >
-                        <Icon name="close" size={16} />
-                      </motion.button>
-                      <ResizeHandle id={p.id} n={n} rows={rows} onPreview={onPreview} onCommit={onCommit} onCancel={onCancel} />
-                    </>
-                  )}
-                </motion.div>
-              );
-            })}
+            {list.map((p, index) => (p.kind === 'a' ? renderApp(p, index) : renderWidget(p, index)))}
           </AnimatePresence>
         </section>
       ))}

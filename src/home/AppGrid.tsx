@@ -94,10 +94,11 @@ interface AppPagesProps {
 }
 
 export function AppPages({ apps, editing, cols, rows, widgetPageCount, pagerRef }: AppPagesProps) {
-  const { dispatch } = useAppState();
+  const { state, dispatch } = useAppState();
   const { openApp, openSheet } = useUi();
   const [overId, setOverId] = useState<string | null>(null);
   const [overPage, setOverPage] = useState<number | null>(null);
+  const [overFirst, setOverFirst] = useState(false);
   const edgeAt = useRef(0);
   const perPage = cols * rows;
   const pages: AppDef[][] = [];
@@ -107,14 +108,18 @@ export function AppPages({ apps, editing, cols, rows, widgetPageCount, pagerRef 
   const dragMove = (id: string, e: PointerEvent) => {
     const els = document.elementsFromPoint(e.clientX, e.clientY);
     const tile = els
-      .map(el => (el as HTMLElement).closest<HTMLElement>('[data-app-id]'))
+      .map(el => (el as Element).closest<HTMLElement>('[data-app-id]'))
       .find((el): el is HTMLElement => el !== null && el.dataset.appId !== id);
     const dot = els
-      .map(el => (el as HTMLElement).closest<HTMLElement>('[data-page-dot]'))
+      .map(el => (el as Element).closest<HTMLElement>('[data-page-dot]'))
       .find((el): el is HTMLElement => el !== null);
+    const dotIndex = dot ? Number(dot.dataset.pageDot) : null;
+    const firstHit = els.some(el => (el as Element).closest('[data-first]') !== null);
+    const first = !tile && (firstHit || dotIndex === 0);
     setOverId(tile?.dataset.appId ?? null);
-    const target = dot ? Number(dot.dataset.pageDot) - widgetPageCount : null;
-    setOverPage(!tile && target !== null && target >= 0 ? target : null);
+    setOverFirst(first);
+    const target = !tile && !first && dotIndex !== null && dotIndex >= widgetPageCount ? dotIndex - widgetPageCount : null;
+    setOverPage(target);
 
     const pager = pagerRef.current;
     if (!pager || !pager.clientWidth) return;
@@ -133,26 +138,28 @@ export function AppPages({ apps, editing, cols, rows, widgetPageCount, pagerRef 
   const dragEnd = (id: string) => {
     const ids = apps.map(a => a.id);
     const from = ids.indexOf(id);
-    const next = [...ids];
-    if (from >= 0) {
-      if (overId && overId !== id) {
-        const to = ids.indexOf(overId);
-        if (to >= 0) {
-          next.splice(from, 1);
-          next.splice(to, 0, id);
-          dispatch({ type: 'setAppOrder', order: next });
-        }
-      } else if (overPage !== null) {
-        const to = Math.min(overPage * perPage, ids.length - 1);
-        if (to >= 0 && to !== from) {
-          next.splice(from, 1);
-          next.splice(from < to ? to - 1 : to, 0, id);
-          dispatch({ type: 'setAppOrder', order: next });
-        }
+    if (overId && overId !== id) {
+      const to = ids.indexOf(overId);
+      if (from >= 0 && to >= 0) {
+        const next = [...ids];
+        next.splice(from, 1);
+        next.splice(to, 0, id);
+        dispatch({ type: 'setAppOrder', order: next });
+      }
+    } else if (overFirst) {
+      if (!state.page0Apps.includes(id)) dispatch({ type: 'addPage0App', id });
+    } else if (overPage !== null && from >= 0) {
+      const to = Math.min(overPage * perPage, ids.length - 1);
+      if (to !== from) {
+        const next = [...ids];
+        next.splice(from, 1);
+        next.splice(from < to ? to - 1 : to, 0, id);
+        dispatch({ type: 'setAppOrder', order: next });
       }
     }
     setOverId(null);
     setOverPage(null);
+    setOverFirst(false);
   };
 
   const activate = (app: AppDef, o: Origin) => {

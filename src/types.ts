@@ -46,13 +46,16 @@ export interface AppState {
   projects: Project[];
   files: AppFile[];
   seed: number;
+  page0Apps: string[];
   appOrder: string[] | null;
 }
 
 export interface Project {
   id: string;
   name: string;
-  code: string;
+  html: string;
+  css: string;
+  js: string;
 }
 
 export interface AppFile {

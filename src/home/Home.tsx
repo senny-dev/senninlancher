@@ -5,11 +5,11 @@ import { useUi } from '../state/UiContext';
 import { useNow } from '../lib/hooks';
 import { timeLabel } from '../lib/format';
 import { Icon, IconButton } from '../components/Controls';
-import { AddShortcutSheet, ThemeSheet, WidgetPickerSheet } from '../sheets/Sheets';
+import { ThemeSheet, WidgetPickerSheet } from '../sheets/Sheets';
 import { CalendarSheet } from '../sheets/CalendarSheet';
 import { AppPages } from './AppGrid';
 import { WidgetPages } from './WidgetBoard';
-import { GAP, ROW_GAP, SUB_ROW, TILE_H, clampN, colsFor, packWidgets, widgetCellsFor } from '../lib/layout';
+import { APP_ITEM, GAP, ROW_GAP, SUB_ROW, TILE_H, clampN, colsFor, packItems, widgetCellsFor, widgetItem, type Item, type Placed } from '../lib/layout';
 import { WIDGET_META } from '../data/catalog';
 import type { AppDef, WidgetId, WidgetSize } from '../types';
 
@@ -24,11 +24,11 @@ function HeaderClock() {
   );
 }
 
-const EDIT_SAFE = '.tile,.widget,.edit-bar,.widget-add-float,.widget-empty,.pager-dots,.home-nav';
+const EDIT_SAFE = '.tile,.widget,.mixed-app,.edit-bar,.widget-add-float,.widget-empty,.pager-dots,.home-nav,.dot-x';
 
 export function Home() {
-  const { state } = useAppState();
-  const { openSheet, openRecents, goBack } = useUi();
+  const { state, dispatch } = useAppState();
+  const { openSheet, openRecents, goBack, confirm, notify } = useUi();
   const [editing, setEditing] = useState(false);
   const [page, setPage] = useState(0);
   const [grid, setGrid] = useState({ n: 4, r: 4, cols: 4, appRows: 4 });
@@ -37,16 +37,22 @@ export function Home() {
   const origin = useRef({ x: 0, y: 0 });
   const cancelPress = () => window.clearTimeout(timer.current);
 
+  const mixedIds = state.page0Apps.filter(id => state.installed.includes(id));
   const apps: AppDef[] = installedOrdered(state)
+    .filter(id => !mixedIds.includes(id))
     .map(id => appById(state, id))
     .filter((a): a is AppDef => a !== undefined);
 
   const sizeOf = (id: WidgetId): WidgetSize => state.widgetSizes[id] ?? WIDGET_META[id].size;
-  const widgetPages = useMemo(
-    () => packWidgets(state.widgets, sizeOf, grid.n, grid.r),
+  const mixedKey = mixedIds.join('|');
+  const widgetPages = useMemo(() => {
+    const items: Item[] = [
+      ...state.widgets.map(id => widgetItem(id, sizeOf(id))),
+      ...mixedIds.map(id => ({ key: `a-${id}`, kind: 'a' as const, id, ...APP_ITEM })),
+    ];
+    return packItems(items, grid.n, grid.r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.widgets, state.widgetSizes, grid.n, grid.r],
-  );
+  }, [state.widgets, state.widgetSizes, mixedKey, grid.n, grid.r]);
 
   const widgetPageCount = widgetPages.length;
   const perPage = grid.cols * grid.appRows;
@@ -96,8 +102,38 @@ export function Home() {
     scrollToPage(landing);
   };
 
+  const deletePage = async (i: number) => {
+    const removeWidgets: WidgetId[] = [];
+    const uninstallIds: string[] = [];
+    if (i < widgetPageCount) {
+      widgetPages[i].forEach(p => {
+        if (p.kind === 'w') removeWidgets.push(p.id as WidgetId);
+        else uninstallIds.push(p.id);
+      });
+    } else {
+      const k = i - widgetPageCount;
+      apps.slice(k * perPage, (k + 1) * perPage).forEach(a => uninstallIds.push(a.id));
+    }
+    const removable = uninstallIds.filter(id => !appById(state, id)?.system);
+    const count = removeWidgets.length + removable.length;
+    if (count === 0) {
+      notify('このページには削除できる項目がありません');
+      return;
+    }
+    const ok = await confirm({
+      title: 'ページを削除',
+      message: `このページの${count}個の項目をホームから削除します。アプリはストアから再インストールできます。ショートカットと開発したアプリは消えます。`,
+      confirmLabel: '削除',
+      danger: true,
+    });
+    if (!ok) return;
+    removeWidgets.forEach(id => dispatch({ type: 'removeWidget', id }));
+    removable.forEach(id => dispatch({ type: 'uninstall', id }));
+    notify('ページを削除しました');
+  };
+
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (editing || (e.target as HTMLElement).closest('button,.tile,.widget,.edit-bar')) return;
+    if (editing || (e.target as HTMLElement).closest('button,.tile,.widget,.mixed-app,.edit-bar')) return;
     origin.current = { x: e.clientX, y: e.clientY };
     cancelPress();
     timer.current = window.setTimeout(() => {
@@ -111,7 +147,7 @@ export function Home() {
   };
 
   const onContextMenu = (e: ReactMouseEvent<HTMLElement>) => {
-    if ((e.target as HTMLElement).closest('.tile,.widget')) return;
+    if ((e.target as HTMLElement).closest('.tile,.widget,.mixed-app')) return;
     e.preventDefault();
     setEditing(true);
   };
@@ -143,7 +179,6 @@ export function Home() {
       <header className="home-top">
         <HeaderClock />
         <div className="head-actions">
-          <IconButton icon="add" label="ショートカット追加" onClick={() => openSheet(<AddShortcutSheet />)} />
           <IconButton icon="palette" label="テーマ" onClick={() => openSheet(<ThemeSheet />)} />
           <IconButton icon="widgets" label="ウィジェット" onClick={() => openSheet(<WidgetPickerSheet />)} />
         </div>
@@ -152,28 +187,48 @@ export function Home() {
       <AnimatePresence>
         {editing && (
           <motion.div key="edit" className="edit-bar" initial={{ opacity: 0, y: -14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -14, scale: 0.97 }}>
-            <span>ホームを編集中 · 画面の空いている場所をタップして完了</span>
+            <span>ページの編集 · 画面の空いている場所をタップして完了</span>
           </motion.div>
         )}
       </AnimatePresence>
 
       <div ref={pagerRef} className="pager" onScroll={onScroll}>
-        <WidgetPages pages={widgetPages} n={grid.n} rows={grid.r} editing={editing} onEnterEdit={() => setEditing(true)} />
+        <WidgetPages pages={widgetPages as Placed[][]} n={grid.n} rows={grid.r} editing={editing} onEnterEdit={() => setEditing(true)} />
         <AppPages apps={apps} editing={editing} cols={grid.cols} rows={grid.appRows} widgetPageCount={widgetPageCount} pagerRef={pagerRef} />
       </div>
 
-      <div className="pager-dots" aria-label="ページ">
-        {Array.from({ length: pageCount }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            data-page-dot={i}
-            className={i === page ? 'on' : ''}
-            aria-label={i < widgetPageCount ? `ウィジェット ${i + 1} ページ目` : `アプリ ${i - widgetPageCount + 1} ページ目`}
-            aria-current={i === page}
-            onClick={() => scrollToPage(i)}
-          />
-        ))}
+      <div className={`pager-dots ${editing ? 'editing' : ''}`} aria-label="ページ">
+        {Array.from({ length: pageCount }, (_, i) => {
+          const isWidget = i < widgetPageCount;
+          const label = isWidget ? `ホーム ${i + 1}` : `アプリ ${i - widgetPageCount + 1}`;
+          return (
+            <button
+              key={i}
+              type="button"
+              data-page-dot={i}
+              className={`${i === page ? 'on' : ''} ${editing ? 'pill' : ''}`}
+              aria-label={label}
+              aria-current={i === page}
+              onClick={() => scrollToPage(i)}
+            >
+              {editing && <span className="dot-label">{label}</span>}
+              {editing && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  className="dot-x"
+                  aria-label={`${label}ページを削除`}
+                  onClick={e => {
+                    e.stopPropagation();
+                    deletePage(i);
+                  }}
+                >
+                  <Icon name="close" size={14} />
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <AnimatePresence>

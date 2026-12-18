@@ -1,14 +1,11 @@
-import { useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import { appById, useAppState } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
 import { useAppActions } from '../state/useAppActions';
 import { withViewTransition } from '../lib/transition';
-import { uid } from '../lib/format';
-import { AppIcon, Button, Icon } from '../components/Controls';
-import { PICK_COLORS, PICK_ICONS, THEMES, WIDGET_IDS, WIDGET_META } from '../data/catalog';
+import { AppIcon, Icon } from '../components/Controls';
+import { THEMES, WIDGET_IDS, WIDGET_META } from '../data/catalog';
 import { WIDGET_BODY } from '../home/widgets';
-import type { AppDef } from '../types';
 
 export function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -60,67 +57,6 @@ export function ThemeSheet() {
         ))}
       </div>
     </>
-  );
-}
-
-export function AddShortcutSheet() {
-  const { dispatch } = useAppState();
-  const { closeSheet, notify } = useUi();
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [desc, setDesc] = useState('');
-  const [icon, setIcon] = useState(PICK_ICONS[0]);
-  const [color, setColor] = useState(PICK_COLORS[0]);
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const n = name.trim();
-    const u = url.trim();
-    if (!n || !/^https?:\/\//i.test(u)) {
-      notify('https:// から始まるURLを入力してください');
-      return;
-    }
-    const app: AppDef = { id: uid('c'), name: n, url: u, desc: desc.trim() || u, icon, color, category: 'ショートカット' };
-    dispatch({ type: 'addShortcut', app });
-    closeSheet();
-    notify(`「${n}」を追加しました`);
-  };
-
-  return (
-    <form className="form" noValidate onSubmit={submit}>
-      <h3 className="st">ショートカット追加</h3>
-      <p className="ss">Webサイトをホーム画面に追加します</p>
-      <label className="lbl">
-        名前
-        <input className="field" value={name} maxLength={24} placeholder="例: Google" onChange={e => setName(e.target.value)} />
-      </label>
-      <label className="lbl">
-        URL
-        <input className="field" inputMode="url" value={url} placeholder="https://example.com" onChange={e => setUrl(e.target.value)} />
-      </label>
-      <label className="lbl">
-        説明
-        <input className="field" value={desc} maxLength={60} placeholder="任意" onChange={e => setDesc(e.target.value)} />
-      </label>
-      <span className="lbl">アイコン</span>
-      <div className="picks">
-        {PICK_ICONS.map(i => (
-          <motion.button key={i} type="button" className={`pick ${i === icon ? 'on' : ''}`} aria-label={i} whileTap={{ scale: 0.88 }} onClick={() => setIcon(i)}>
-            <Icon name={i} />
-          </motion.button>
-        ))}
-      </div>
-      <span className="lbl">カラー</span>
-      <div className="picks">
-        {PICK_COLORS.map(c => (
-          <motion.button key={c} type="button" className={`dot ${c === color ? 'on' : ''}`} aria-label={c} style={{ background: c }} whileTap={{ scale: 0.88 }} onClick={() => setColor(c)} />
-        ))}
-      </div>
-      <div className="row end">
-        <Button variant="text" onClick={closeSheet}>キャンセル</Button>
-        <Button type="submit">追加</Button>
-      </div>
-    </form>
   );
 }
 

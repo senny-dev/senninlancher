@@ -6,17 +6,23 @@ export const MIN_W = 2;
 export const MIN_H = 2;
 export const TILE_H = 104;
 export const ROW_GAP = 12;
+export const APP_ITEM = { w: 2, h: 2 };
 
 export const clampN = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 export const colsFor = (w: number) => (w >= 600 ? 6 : 4);
 export const widgetCellsFor = (w: number) => (w >= 840 ? 6 : w >= 600 ? 4 : 2);
 
-export interface Placed {
-  id: WidgetId;
-  col: number;
-  row: number;
+export interface Item {
+  key: string;
+  kind: 'w' | 'a';
+  id: string;
   w: number;
   h: number;
+}
+
+export interface Placed extends Item {
+  col: number;
+  row: number;
 }
 
 function findSpot(occ: boolean[][], cols: number, rows: number, w: number, h: number) {
@@ -37,7 +43,7 @@ function findSpot(occ: boolean[][], cols: number, rows: number, w: number, h: nu
   return null;
 }
 
-export function packWidgets(ids: WidgetId[], sizeOf: (id: WidgetId) => WidgetSize, cols: number, rows: number): Placed[][] {
+export function packItems(items: Item[], cols: number, rows: number): Placed[][] {
   const pages: Placed[][] = [];
   let occ: boolean[][] = [];
   const newPage = () => {
@@ -45,17 +51,20 @@ export function packWidgets(ids: WidgetId[], sizeOf: (id: WidgetId) => WidgetSiz
     occ = Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));
   };
   newPage();
-  for (const id of ids) {
-    const s = sizeOf(id);
-    const w = Math.max(1, Math.min(Math.max(s.w, MIN_W), cols));
-    const h = Math.max(1, Math.min(Math.max(s.h, MIN_H), rows));
+  for (const item of items) {
+    const w = Math.max(1, Math.min(Math.max(item.w, MIN_W), cols));
+    const h = Math.max(1, Math.min(Math.max(item.h, MIN_H), rows));
     let spot = findSpot(occ, cols, rows, w, h);
     if (!spot) {
       newPage();
       spot = findSpot(occ, cols, rows, w, h) ?? { col: 0, row: 0 };
     }
     for (let y = spot.row; y < spot.row + h; y++) for (let x = spot.col; x < spot.col + w; x++) occ[y][x] = true;
-    pages[pages.length - 1].push({ id, col: spot.col, row: spot.row, w, h });
+    pages[pages.length - 1].push({ ...item, w, h, col: spot.col, row: spot.row });
   }
   return pages;
+}
+
+export function widgetItem(id: WidgetId, size: WidgetSize): Item {
+  return { key: `w-${id}`, kind: 'w', id, w: size.w, h: size.h };
 }
