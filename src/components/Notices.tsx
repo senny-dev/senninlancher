@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAppState, appById } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
@@ -206,6 +206,27 @@ export function NoticeBanner() {
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** 画面の上端を下へスワイプすると、通知一覧を開く（スマホの通知シェードと同じ操作） */
+export function NoticePull() {
+  const { openSheet } = useUi();
+  const [start, setStart] = useState<{ id: number; y: number } | null>(null);
+  return (
+    <div
+      className="notice-pull"
+      aria-hidden="true"
+      onPointerDown={e => {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        setStart({ id: e.pointerId, y: e.clientY });
+      }}
+      onPointerUp={e => {
+        if (start && start.id === e.pointerId && e.clientY - start.y > 40) openSheet(<NoticeSheet />);
+        setStart(null);
+      }}
+      onPointerCancel={() => setStart(null)}
+    />
   );
 }
 

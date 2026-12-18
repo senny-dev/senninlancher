@@ -16,8 +16,9 @@ import { WallpaperLayer } from './components/WallpaperLayer';
 import { MiniPlayer, MediaSync } from './components/MiniPlayer';
 import { NoticeBanner, NoticeHost } from './components/Notices';
 import { OsBridgeHost } from './components/OsBridge';
+import { NoticePull } from './components/Notices';
 
-const NAV_HEIGHT = { thin: 44, normal: 64, thick: 84 } as const;
+const NAV_HEIGHT = { thin: 40, normal: 52, thick: 80 } as const;
 /** 画面幅に合わせたアイコン倍率（390px を基準に 0.9〜1.3） */
 const ICON_SCALE = { small: 0.85, normal: 1, large: 1.2 } as const;
 function autoIconScale() {
@@ -63,6 +64,7 @@ export default function App() {
           <NoticeHost />
           <NoticeBanner />
           <OsBridgeHost />
+          <NoticePull />
           <MiniPlayer />
           <LockScreen />
         </UiProvider>

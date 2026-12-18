@@ -502,9 +502,9 @@ function IconSizePage() {
 function NavBarPage() {
   const { state, dispatch } = useAppState();
   const opts: { id: 'thin' | 'normal' | 'thick'; h: number }[] = [
-    { id: 'thin', h: 44 },
-    { id: 'normal', h: 64 },
-    { id: 'thick', h: 84 },
+    { id: 'thin', h: 40 },
+    { id: 'normal', h: 52 },
+    { id: 'thick', h: 80 },
   ];
   return (
     <>
@@ -535,7 +535,7 @@ function NavBarPage() {
     </>
   );
 }
-const NAV_PREVIEW = { thin: 44, normal: 64, thick: 84 } as const;
+const NAV_PREVIEW = { thin: 40, normal: 52, thick: 80 } as const;
 
 function HomePage() {
   const { state, dispatch } = useAppState();

@@ -30,9 +30,10 @@ export function AppPage() {
         const openState = low
           ? { opacity: 1, scale: 1, visibility: 'visible' }
           : { clipPath: clip(maxR), opacity: 1, visibility: 'visible' };
+        // 閉じるときは、カードが少し縮みながら上へ消える（起動中アプリの画像と同じ動き）
         const closedState = low
           ? { opacity: 0, scale: 0.98, transitionEnd: { visibility: 'hidden' } }
-          : { clipPath: clip(0), opacity: 0, transitionEnd: { visibility: 'hidden' } };
+          : { opacity: 0, scale: 0.9, y: -48, borderRadius: 28, transitionEnd: { visibility: 'hidden' } };
         return (
           <motion.section
             key={id}
@@ -44,7 +45,7 @@ export function AppPage() {
             style={{ visibility: active ? 'visible' : 'hidden' }}
             initial={active ? (low ? { opacity: 0, scale: 0.98 } : { clipPath: clip(0), opacity: 0 }) : false}
             animate={active ? openState : closedState}
-            transition={{ duration: active && launchId === id ? DUR.long : 0, ease: EASE.standard }}
+            transition={{ duration: active ? (launchId === id ? DUR.long : 0) : DUR.medium, ease: EASE.standard }}
           >
             <div
               className={`app-body ${id.startsWith('proj-') || FULLBLEED_APPS.has(id) ? 'fullbleed' : ''} ${FULLBLEED_APPS.has(id) ? 'media' : ''}`}
