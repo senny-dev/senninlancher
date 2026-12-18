@@ -3,12 +3,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useUi } from '../state/UiContext';
 import { useNow } from '../lib/hooks';
 import { timeLabel } from '../lib/format';
-import { Button, IconButton } from '../components/Controls';
+import { IconButton } from '../components/Controls';
 import { AddShortcutSheet, ThemeSheet, WidgetPickerSheet } from '../sheets/Sheets';
 import { CalendarSheet } from '../sheets/CalendarSheet';
 import { AppGrid } from './AppGrid';
 import { WidgetBoard } from './WidgetBoard';
-import { SearchBar } from './SearchBar';
 
 function HeaderClock() {
   const { openSheet } = useUi();
@@ -20,6 +19,8 @@ function HeaderClock() {
     </motion.button>
   );
 }
+
+const EDIT_SAFE = '.tile,.widget,.edit-bar,.widget-add,.pager-dots';
 
 export function Home() {
   const { openSheet } = useUi();
@@ -48,6 +49,12 @@ export function Home() {
     setEditing(true);
   };
 
+  const onBackgroundClick = (e: ReactMouseEvent<HTMLElement>) => {
+    if (!editing) return;
+    if ((e.target as HTMLElement).closest(EDIT_SAFE)) return;
+    setEditing(false);
+  };
+
   return (
     <main
       className={`home ${editing ? 'editing' : ''}`}
@@ -58,6 +65,7 @@ export function Home() {
       onPointerLeave={cancelPress}
       onPointerCancel={cancelPress}
       onContextMenu={onContextMenu}
+      onClick={onBackgroundClick}
     >
       <div className="ambient" aria-hidden="true">
         <motion.span className="blob b1" animate={{ x: [0, 60, -30, 0], y: [0, -40, 30, 0] }} transition={{ duration: 26, repeat: Infinity, ease: 'easeInOut' }} />
@@ -66,12 +74,12 @@ export function Home() {
       </div>
 
       <header className="home-top">
+        <HeaderClock />
         <div className="head-actions">
           <IconButton icon="add" label="ショートカット追加" onClick={() => openSheet(<AddShortcutSheet />)} />
           <IconButton icon="palette" label="テーマ" onClick={() => openSheet(<ThemeSheet />)} />
           <IconButton icon="widgets" label="ウィジェット" onClick={() => openSheet(<WidgetPickerSheet />)} />
         </div>
-        <HeaderClock />
       </header>
 
       <AnimatePresence>
@@ -83,13 +91,11 @@ export function Home() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -14, scale: 0.97 }}
           >
-            <span>ホームを編集中 · ドラッグで並べ替え</span>
-            <Button variant="filled" onClick={() => setEditing(false)}>完了</Button>
+            <span>ホームを編集中 · 画面の空いている場所をタップして完了</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <SearchBar />
       <WidgetBoard editing={editing} onEnterEdit={() => setEditing(true)} />
       <AppGrid editing={editing} />
     </main>

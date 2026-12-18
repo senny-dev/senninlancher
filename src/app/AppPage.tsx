@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { appById, useAppState } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
-import { IconButton } from '../components/Controls';
+import { Icon, IconButton } from '../components/Controls';
 import { APP_VIEWS } from '../apps/registry';
 import { AppSwitcherSheet } from '../sheets/Sheets';
 import { DUR, EASE } from '../lib/motion';
@@ -35,7 +35,6 @@ export function AppPage() {
           <header className="app-top">
             <IconButton icon="arrow_back" label="閉じる" onClick={closeApp} />
             <span className="app-title">{app.name}</span>
-            <IconButton icon="apps" label="アプリを切り替える" onClick={() => openSheet(<AppSwitcherSheet />)} />
           </header>
           <motion.div
             key={app.id}
@@ -46,10 +45,13 @@ export function AppPage() {
           >
             {View && <View />}
           </motion.div>
-          <nav className="gnav" aria-label="ホーム操作">
-            <button type="button" className="gpill-btn" aria-label="ホームへ戻る" onClick={closeApp}>
+          <nav className="gnav" aria-label="アプリ操作">
+            <motion.button type="button" className="gbtn" aria-label="アプリを切り替える" whileTap={{ scale: 0.92 }} onClick={() => openSheet(<AppSwitcherSheet />)}>
+              <Icon name="apps" />
+            </motion.button>
+            <motion.button type="button" className="gbtn" aria-label="ホームへ戻る" whileTap={{ scale: 0.92 }} onClick={closeApp}>
               <span className="gpill" />
-            </button>
+            </motion.button>
           </nav>
         </motion.section>
       )}

@@ -8,8 +8,11 @@ import { enter } from '../lib/motion';
 import { AppActionSheet } from '../sheets/Sheets';
 import type { AppDef } from '../types';
 
-const ROWS = 5;
+export const TILE_H = 104;
+export const ROW_GAP = 12;
+const DOTS_H = 36;
 const colsFor = (w: number) => (w >= 600 ? 6 : 4);
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 interface TileProps {
   app: AppDef;
@@ -92,18 +95,28 @@ export function AppGrid({ editing }: { editing: boolean }) {
   const { openApp, openSheet } = useUi();
   const [overId, setOverId] = useState<string | null>(null);
   const [cols, setCols] = useState(() => colsFor(window.innerWidth));
+  const [rows, setRows] = useState(4);
   const [page, setPage] = useState(0);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const pagerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onResize = () => setCols(colsFor(window.innerWidth));
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      setCols(colsFor(window.innerWidth));
+      const avail = el.clientHeight - DOTS_H;
+      setRows(clamp(Math.floor((avail + ROW_GAP) / (TILE_H + ROW_GAP)), 2, 6));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   const ids = installedOrdered(state);
   const apps = ids.map(id => appById(state, id)).filter((a): a is AppDef => a !== undefined);
-  const perPage = cols * ROWS;
+  const perPage = cols * rows;
   const pageCount = Math.max(1, Math.ceil(apps.length / perPage));
 
   const dragMove = (id: string, e: PointerEvent) => {
@@ -145,11 +158,11 @@ export function AppGrid({ editing }: { editing: boolean }) {
   };
 
   return (
-    <div className="apps-wrap">
+    <div ref={wrapRef} className="apps-wrap">
       <div
         ref={pagerRef}
         className="apps"
-        style={{ '--cols': cols, '--rows': ROWS } as CSSProperties}
+        style={{ '--cols': cols, '--rows': rows, '--tile-h': `${TILE_H}px`, '--row-gap': `${ROW_GAP}px` } as CSSProperties}
         onScroll={onScroll}
         aria-label="アプリ一覧（横にスワイプ）"
       >
