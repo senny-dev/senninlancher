@@ -26,6 +26,19 @@ export interface Note {
   updated: string;
 }
 
+export interface CalEvent {
+  id: string;
+  date: string;
+  time: string;
+  title: string;
+}
+
+export interface HomePos {
+  p: number;
+  c: number;
+  r: number;
+}
+
 export interface Todo {
   id: string;
   text: string;
@@ -54,17 +67,24 @@ export interface AppState {
   custom: AppDef[];
   notes: Note[];
   todos: Todo[];
+  events: CalEvent[];
   widgets: WidgetId[];
   widgetSizes: Partial<Record<WidgetId, WidgetSize>>;
   gridVersion: number;
   files: AppFile[];
   folders: string[];
   homeOrder: string[] | null;
+  homePos: Record<string, HomePos>;
   appOrder: string[] | null;
   seed: number;
   pin: PinState | null;
   autoLock: number;
   setupDone: boolean;
+  wallpaper: Wallpaper | null;
+  /** ロック画面の背景（ホームと別々にする場合のみ使う） */
+  lockWallpaper: Wallpaper | null;
+  /** true: ホームとロック画面で同じ背景 / false: 別々の背景 */
+  wallpaperLinked: boolean;
 }
 
 export interface PinState {
@@ -72,3 +92,5 @@ export interface PinState {
   hash: string;
   len: number;
 }
+
+export type Wallpaper = { type: 'preset'; id: string } | { type: 'image'; v: number };

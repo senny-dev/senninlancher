@@ -12,6 +12,8 @@ import { DialogHost } from './components/DialogHost';
 import { LockScreen } from './components/LockScreen';
 import { Setup } from './components/Setup';
 import { LockProvider } from './state/LockContext';
+import { WallpaperLayer } from './components/WallpaperLayer';
+import { MiniPlayer, MediaSync } from './components/MiniPlayer';
 
 function ThemeSync() {
   const { state } = useAppState();
@@ -30,6 +32,7 @@ export default function App() {
       <AppStateProvider>
         <LockProvider>
         <UiProvider>
+          <WallpaperLayer />
           <ThemeSync />
           <Home />
           <AppPage />
@@ -38,6 +41,8 @@ export default function App() {
           <Toaster />
           <DialogHost />
           <Setup />
+          <MediaSync />
+          <MiniPlayer />
           <LockScreen />
         </UiProvider>
         </LockProvider>

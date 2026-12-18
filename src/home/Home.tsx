@@ -50,7 +50,7 @@ export function Home() {
   const cancelPress = () => window.clearTimeout(timer.current);
 
   const items = orderedKeys(state).map(k => toItem(k, state)).filter((i): i is Item => i !== null);
-  const pages = packItems(items, grid.n, grid.r);
+  const pages = packItems(items, grid.n, grid.r, state.homePos);
   const pageCount = pages.length;
 
   useEffect(() => {

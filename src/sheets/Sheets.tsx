@@ -3,7 +3,7 @@ import { appById, useAppState } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
 import { useAppActions } from '../state/useAppActions';
 import { withViewTransition } from '../lib/transition';
-import { AppIcon, Icon } from '../components/Controls';
+import { AppIcon, Button, Icon } from '../components/Controls';
 import { THEMES, WIDGET_IDS, WIDGET_META } from '../data/catalog';
 import { WIDGET_BODY } from '../home/widgets';
 
@@ -102,40 +102,38 @@ export function WidgetPickerSheet() {
   return (
     <>
       <h3 className="st">ウィジェットを追加</h3>
-      <p className="ss">ホームに表示する情報を選びます</p>
-      <div className="picker-list">
-        {available.length === 0 && <p className="empty">追加できるウィジェットはありません</p>}
-        {available.map(id => {
-          const Body = WIDGET_BODY[id];
-          return (
-            <motion.button
-              key={id}
-              type="button"
-              className="picker-item"
-              whileTap={{ scale: 0.98 }}
-              onClick={() => {
-                dispatch({ type: 'addWidget', id });
-                closeSheet();
-              }}
-            >
-              <span className="picker-preview" aria-hidden="true">
-                <span className="picker-scale">
+      <p className="ss">左右にスワイプして選び、「追加」を押してください</p>
+      {available.length === 0 ? (
+        <p className="empty">追加できるウィジェットはありません</p>
+      ) : (
+        <div className="carousel" role="list">
+          {available.map(id => {
+            const Body = WIDGET_BODY[id];
+            return (
+              <div key={id} className="carousel-item" role="listitem">
+                <div className="carousel-preview">
                   <span className={`widget w-${id}`}>
                     <Body />
                   </span>
-                </span>
-              </span>
-              <span className="picker-row">
-                <span className="picker-text">
+                </div>
+                <div className="carousel-text">
                   <b>{WIDGET_META[id].name}</b>
                   <small>{WIDGET_META[id].desc}</small>
-                </span>
-                <Icon name="add_circle" />
-              </span>
-            </motion.button>
-          );
-        })}
-      </div>
+                </div>
+                <Button
+                  icon="add"
+                  onClick={() => {
+                    dispatch({ type: 'addWidget', id });
+                    closeSheet();
+                  }}
+                >
+                  追加
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

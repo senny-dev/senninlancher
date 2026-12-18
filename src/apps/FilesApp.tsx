@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { useAppState } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
 import { Button, Icon, IconButton } from '../components/Controls';
-import { putBlob, deleteBlob } from '../lib/blobs';
+import { putBlob, deleteBlob } from '../lib/db';
 import { KIND_ICON, KIND_LABEL, childFolders, crumbsOf, fileBlob, formatSize, kindOfFile, viewerFor } from '../lib/files';
 import { todayLabel, uid } from '../lib/format';
 import { DUR } from '../lib/motion';

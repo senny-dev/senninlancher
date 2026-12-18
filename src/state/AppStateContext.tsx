@@ -1,11 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatch, type ReactNode } from 'react';
-import type { AppDef, AppFile, AppState, Mode, Note, PerfMode, PinState, ThemeId, Todo, WidgetId, WidgetSize } from '../types';
+import { createContext, useContext, useEffect, useMemo, useReducer, useState, type Dispatch, type ReactNode } from 'react';
+import type { AppDef, AppFile, AppState, CalEvent, HomePos, Mode, Note, PerfMode, PinState, ThemeId, Todo, Wallpaper, WidgetId, WidgetSize } from '../types';
+import { kvGet, kvSet } from '../lib/db';
 import { BUILTIN_APPS, THEMES, WIDGET_IDS } from '../data/catalog';
 
 const KEY = 'workspace_os_react_v1';
 const LEGACY_KEY = 'workspace_os_m3_v3';
-const DEFAULT_INSTALLED = ['store', 'notes', 'calc', 'clock', 'todo', 'converter', 'paint'];
-const SEED_APPS = ['settings', 'studio', 'files'];
+const DEFAULT_INSTALLED = ['store', 'notes', 'calc', 'clock', 'todo', 'converter', 'paint', 'calendar'];
+const SEED_APPS = ['settings', 'studio', 'files', 'imageviewer', 'textviewer', 'musicplayer', 'videoplayer', 'pdfviewer', 'gallery'];
+// seed 5 以降: ギャラリーとカレンダーを既存ユーザーにも追加する
+const SEED_VERSION = 5;
 const DEFAULT_FOLDERS = ['/ドキュメント', '/写真', '/音楽', '/動画', '/開発'];
 
 export type Action =
@@ -22,10 +25,13 @@ export type Action =
   | { type: 'addTodo'; todo: Todo }
   | { type: 'toggleTodo'; id: string }
   | { type: 'deleteTodo'; id: string }
+  | { type: 'addEvent'; event: CalEvent }
+  | { type: 'deleteEvent'; id: string }
   | { type: 'addWidget'; id: WidgetId }
   | { type: 'removeWidget'; id: WidgetId }
   | { type: 'setWidgetSize'; id: WidgetId; size: WidgetSize }
   | { type: 'setHomeOrder'; order: string[] | null }
+  | { type: 'setHomePos'; pos: Record<string, HomePos> }
   | { type: 'saveFile'; file: AppFile }
   | { type: 'deleteFile'; id: string }
   | { type: 'addFolder'; path: string }
@@ -33,6 +39,9 @@ export type Action =
   | { type: 'setPin'; pin: PinState | null }
   | { type: 'setAutoLock'; seconds: number }
   | { type: 'finishSetup' }
+  | { type: 'setWallpaper'; wallpaper: Wallpaper | null }
+  | { type: 'setLockWallpaper'; wallpaper: Wallpaper | null }
+  | { type: 'setWallpaperLinked'; linked: boolean }
   | { type: 'reset' };
 
 function isArray<T>(v: unknown): v is T[] {
@@ -62,14 +71,32 @@ function migrateLegacyProjects(list: Record<string, unknown>[]): AppFile[] {
   }));
 }
 
+function sanitizePos(v: unknown): Record<string, HomePos> {
+  if (!isRecord(v)) return {};
+  const out: Record<string, HomePos> = {};
+  for (const [k, p] of Object.entries(v)) {
+    if (isRecord(p) && typeof p.p === 'number' && typeof p.c === 'number' && typeof p.r === 'number') out[k] = { p: p.p, c: p.c, r: p.r };
+  }
+  return out;
+}
+
 function sanitizePin(v: unknown): PinState | null {
   if (!isRecord(v)) return null;
   return typeof v.salt === 'string' && typeof v.hash === 'string' && typeof v.len === 'number' ? { salt: v.salt, hash: v.hash, len: v.len } : null;
 }
 
+function sanitizeWallpaper(v: unknown): Wallpaper | null {
+  if (!isRecord(v)) return null;
+  if (v.type === 'preset' && typeof v.id === 'string') return { type: 'preset', id: v.id };
+  if (v.type === 'image' && typeof v.v === 'number') return { type: 'image', v: v.v };
+  return null;
+}
+
 function sanitize(raw: Record<string, unknown>): AppState {
   const base = isArray<string>(raw.installed) ? raw.installed : DEFAULT_INSTALLED;
-  const installed = typeof raw.seed === 'number' && raw.seed >= 2 ? base : [...base, ...SEED_APPS.filter(id => !base.includes(id))];
+  const installed = typeof raw.seed === 'number' && raw.seed >= 4 ? base : [...base, ...SEED_APPS.filter(id => !base.includes(id))];
+  const upgrade = typeof raw.seed !== 'number' || raw.seed < SEED_VERSION ? ['calendar', 'gallery'] : [];
+  const installedUpgraded = [...installed, ...upgrade.filter(id => !installed.includes(id))];
   const legacy = isArray<Record<string, unknown>>(raw.projects) ? migrateLegacyProjects(raw.projects) : [];
   const stored = isArray<AppFile>(raw.files) ? raw.files.map(f => ({ ...f, dir: typeof f.dir === 'string' ? f.dir : '/' })) : [];
   let folders = isArray<string>(raw.folders) ? raw.folders : DEFAULT_FOLDERS;
@@ -83,18 +110,23 @@ function sanitize(raw: Record<string, unknown>): AppState {
     theme,
     mode,
     perfMode: raw.perfMode === 'low' || raw.perfMode === 'full' ? raw.perfMode : 'auto',
-    installed: installed.includes('store') ? installed : ['store', ...installed],
+    installed: installedUpgraded.includes('store') ? installedUpgraded : ['store', ...installedUpgraded],
     custom: isArray<AppDef>(raw.custom) ? raw.custom : [],
     notes: isArray<Note>(raw.notes) ? raw.notes : [],
     todos: isArray<Todo>(raw.todos) ? raw.todos : [],
+    events: isArray<CalEvent>(raw.events) ? raw.events : [],
     widgets,
     widgetSizes: raw.gridVersion === 2 && isRecord(raw.widgetSizes) ? (raw.widgetSizes as AppState['widgetSizes']) : {},
     gridVersion: 2,
     files: [...stored, ...legacy],
     folders,
     homeOrder: isArray<string>(raw.homeOrder) ? raw.homeOrder : null,
+    homePos: sanitizePos(raw.homePos),
     appOrder: isArray<string>(raw.appOrder) ? raw.appOrder : null,
-    seed: 3,
+    seed: SEED_VERSION,
+    wallpaper: sanitizeWallpaper(raw.wallpaper),
+    lockWallpaper: sanitizeWallpaper(raw.lockWallpaper),
+    wallpaperLinked: raw.wallpaperLinked !== false,
     pin: sanitizePin(raw.pin),
     autoLock: typeof raw.autoLock === 'number' ? raw.autoLock : 0,
     setupDone: raw.setupDone === true || typeof raw.seed === 'number' || typeof raw.gridVersion === 'number' || isArray<string>(raw.installed),
@@ -108,10 +140,6 @@ function readRaw(key: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
-}
-
-function load(): AppState {
-  return sanitize(readRaw(KEY) ?? readRaw(LEGACY_KEY) ?? {});
 }
 
 function removeProjects(s: AppState, removed: AppFile[], files: AppFile[]): AppState {
@@ -155,6 +183,10 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, todos: s.todos.map(t => (t.id === a.id ? { ...t, done: !t.done } : t)) };
     case 'deleteTodo':
       return { ...s, todos: s.todos.filter(t => t.id !== a.id) };
+    case 'addEvent':
+      return { ...s, events: [...s.events, a.event].sort((x, y) => `${x.date}${x.time}`.localeCompare(`${y.date}${y.time}`)) };
+    case 'deleteEvent':
+      return { ...s, events: s.events.filter(e => e.id !== a.id) };
     case 'addWidget':
       return s.widgets.includes(a.id) ? s : { ...s, widgets: [...s.widgets, a.id] };
     case 'removeWidget':
@@ -162,7 +194,9 @@ function reducer(s: AppState, a: Action): AppState {
     case 'setWidgetSize':
       return { ...s, widgetSizes: { ...s.widgetSizes, [a.id]: a.size } };
     case 'setHomeOrder':
-      return { ...s, homeOrder: a.order };
+      return { ...s, homeOrder: a.order, homePos: a.order === null ? {} : s.homePos };
+    case 'setHomePos':
+      return { ...s, homePos: a.pos };
     case 'saveFile': {
       const exists = s.files.some(f => f.id === a.file.id);
       const files = exists ? s.files.map(f => (f.id === a.file.id ? a.file : f)) : [...s.files, a.file];
@@ -185,6 +219,13 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, autoLock: a.seconds };
     case 'finishSetup':
       return { ...s, setupDone: true };
+    case 'setWallpaper':
+      return { ...s, wallpaper: a.wallpaper };
+    case 'setLockWallpaper':
+      return { ...s, lockWallpaper: a.wallpaper };
+    case 'setWallpaperLinked':
+      // 別々にする瞬間、今のホームの背景をロック画面の初期値としてコピーする
+      return { ...s, wallpaperLinked: a.linked, lockWallpaper: !a.linked && !s.lockWallpaper ? s.wallpaper : s.lockWallpaper };
     case 'reset':
       return sanitize({});
   }
@@ -212,17 +253,49 @@ export function orderedKeys(state: AppState): string[] {
 
 const StateContext = createContext<{ state: AppState; dispatch: Dispatch<Action> } | null>(null);
 
-export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, load);
+async function loadState(): Promise<AppState> {
+  try {
+    const saved = await kvGet<unknown>('state');
+    if (isRecord(saved)) return sanitize(saved);
+  } catch {}
+  return sanitize(readRaw(KEY) ?? readRaw(LEGACY_KEY) ?? {});
+}
+
+function StateHost({ initial, children }: { initial: AppState; children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, initial);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {}
+    const t = window.setTimeout(() => {
+      kvSet('state', state).catch(() => {});
+    }, 250);
+    return () => window.clearTimeout(t);
   }, [state]);
 
   const value = useMemo(() => ({ state, dispatch }), [state]);
   return <StateContext.Provider value={value}>{children}</StateContext.Provider>;
+}
+
+export function AppStateProvider({ children }: { children: ReactNode }) {
+  const [initial, setInitial] = useState<AppState | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    loadState().then(s => {
+      if (alive) setInitial(s);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!initial) {
+    return (
+      <div className="splash" role="status" aria-label="読み込み中">
+        <span className="splash-mark" />
+      </div>
+    );
+  }
+  return <StateHost initial={initial}>{children}</StateHost>;
 }
 
 export function useAppState() {

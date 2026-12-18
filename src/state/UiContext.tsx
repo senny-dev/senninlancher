@@ -39,6 +39,8 @@ interface UiValue {
   closeSheet: () => void;
   appId: string | null;
   appOpen: boolean;
+  /** 今回の操作でアプリが新しく起動されたときだけ id が入る（開閉アニメーションはこのときだけ） */
+  launchId: string | null;
   origin: Origin | null;
   openApp: (id: string, origin?: Origin, param?: string) => void;
   params: Record<string, string>;
@@ -48,6 +50,7 @@ interface UiValue {
   openRecents: () => void;
   closeRecents: () => void;
   killApp: (id: string) => void;
+  killAll: () => void;
   goBack: () => void;
   toast: Toast | null;
   notify: (message: string, action?: ToastAction) => void;
@@ -70,6 +73,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [appOpen, setAppOpen] = useState(false);
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [running, setRunning] = useState<string[]>([]);
+  const [launchId, setLaunchId] = useState<string | null>(null);
+  const runningRef = useRef<string[]>([]);
+  runningRef.current = running;
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [params, setParams] = useState<Record<string, string>>({});
@@ -130,6 +136,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const openApp = useCallback(
     (id: string, o?: Origin, param?: string) => {
       setAppId(id);
+      setLaunchId(runningRef.current.includes(id) ? null : id);
       if (param !== undefined) setParams(p => ({ ...p, [id]: param }));
       setOrigin(o ?? null);
       setRunning(r => [id, ...r.filter(x => x !== id)].slice(0, MAX_RUNNING));
@@ -159,6 +166,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
     },
     [appId, appOpen, popEntry, running],
   );
+
+  const killAll = useCallback(() => {
+    setRunning([]);
+    setRecentsOpen(false);
+    if (appOpen) {
+      setAppOpen(false);
+      popEntry('app');
+    }
+  }, [appOpen, popEntry]);
 
   const goBack = useCallback(() => {
     if (dialog) {
@@ -232,12 +248,12 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const value = useMemo<UiValue>(
     () => ({
       sheetNode, sheetOpen, openSheet, closeSheet,
-      appId, appOpen, origin, openApp, closeApp,
-      running, recentsOpen, openRecents, closeRecents, killApp, goBack,
+      appId, appOpen, launchId, origin, openApp, closeApp,
+      running, recentsOpen, openRecents, closeRecents, killApp, killAll, goBack,
       toast, notify, clearToast,
       dialog, confirm, answer, params,
     }),
-    [sheetNode, sheetOpen, openSheet, closeSheet, appId, appOpen, origin, openApp, closeApp, running, recentsOpen, openRecents, closeRecents, killApp, goBack, toast, notify, clearToast, dialog, confirm, answer, params],
+    [sheetNode, sheetOpen, openSheet, closeSheet, appId, appOpen, origin, openApp, closeApp, running, recentsOpen, openRecents, closeRecents, killApp, killAll, goBack, toast, notify, clearToast, dialog, confirm, answer, params],
   );
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;

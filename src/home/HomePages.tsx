@@ -8,7 +8,7 @@ import { WIDGET_BODY } from './widgets';
 import { AppActionSheet, WidgetPickerSheet } from '../sheets/Sheets';
 import { DUR, enter } from '../lib/motion';
 import { isLow } from '../lib/perf';
-import { GAP, MIN_H, MIN_W, SUB_ROW, clampN, type Placed } from '../lib/layout';
+import { GAP, MIN_H, MIN_W, SUB_ROW, clampN, findSpot, fits, occupancyOf, type HomePos, type Placed } from '../lib/layout';
 import type { AppDef, WidgetId } from '../types';
 
 interface Preview {
@@ -182,30 +182,22 @@ export function HomePages({ pages, n, rows, editing, pagerRef, onEnterEdit }: Ho
   const { state, dispatch } = useAppState();
   const { openApp, openSheet, confirm, notify } = useUi();
   const [overKey, setOverKey] = useState<string | null>(null);
-  const [overPage, setOverPage] = useState<number | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const pressTimer = useRef(0);
   const edgeAt = useRef(0);
   const low = isLow();
 
-  const flat = pages.flat().map(p => p.key);
-  const pageStart: number[] = [];
-  let acc = 0;
-  pages.forEach(list => {
-    pageStart.push(acc);
-    acc += list.length;
-  });
-  const empty = flat.length === 0;
+  const lastPt = useRef({ x: 0, y: 0 });
+  const empty = pages.every(list => list.length === 0);
   const cancelPress = () => window.clearTimeout(pressTimer.current);
 
   const dragMove = (key: string, e: PointerEvent) => {
+    lastPt.current = { x: e.clientX, y: e.clientY };
     const els = document.elementsFromPoint(e.clientX, e.clientY);
     const item = els
       .map(el => (el as Element).closest<HTMLElement>('[data-item-key]'))
       .find((el): el is HTMLElement => el !== null && el.dataset.itemKey !== key);
-    const dot = els.map(el => (el as Element).closest<HTMLElement>('[data-page-dot]')).find((el): el is HTMLElement => el !== null);
     setOverKey(item?.dataset.itemKey ?? null);
-    setOverPage(!item && dot ? Number(dot.dataset.pageDot) : null);
 
     const pager = pagerRef.current;
     if (!pager || !pager.clientWidth) return;
@@ -221,19 +213,69 @@ export function HomePages({ pages, n, rows, editing, pagerRef, onEnterEdit }: Ho
     }
   };
 
-  const dragEnd = (key: string) => {
-    const from = flat.indexOf(key);
-    let to = -1;
-    if (overKey) to = flat.indexOf(overKey);
-    else if (overPage !== null && overPage < pageStart.length) to = pageStart[overPage];
-    if (from >= 0 && to >= 0 && to !== from) {
-      const next = [...flat];
-      next.splice(from, 1);
-      next.splice(to - (from < to ? 1 : 0), 0, key);
-      dispatch({ type: 'setHomeOrder', order: next });
+  /** ドロップした場所へアプリを移動する。空きマスには置き、同じ大きさのアプリがあれば入れ替える */
+  const placeItem = (key: string, pt: { x: number; y: number }) => {
+    let from: { p: number; item: Placed } | null = null;
+    pages.forEach((list, p) => list.forEach(it => {
+      if (it.key === key) from = { p, item: it };
+    }));
+    if (!from) return;
+    const origin = from as { p: number; item: Placed };
+    const item = origin.item;
+    if (item.kind !== 'a') return;
+
+    const els = document.elementsFromPoint(pt.x, pt.y);
+    const pageEl = els.map(el => (el as Element).closest<HTMLElement>('.page-home')).find((el): el is HTMLElement => !!el) ?? null;
+    const dot = els.map(el => (el as Element).closest<HTMLElement>('[data-page-dot]')).find((el): el is HTMLElement => !!el) ?? null;
+
+    let p: number;
+    let c: number;
+    let r: number;
+    if (pageEl) {
+      p = Number(pageEl.dataset.page);
+      const rect = pageEl.getBoundingClientRect();
+      const pitchX = (rect.width - GAP * (n - 1)) / n + GAP;
+      const pitchY = SUB_ROW + GAP;
+      const padTop = 8; // .page-home の上の余白
+      c = clampN(Math.round((pt.x - rect.left - (item.w * pitchX - GAP) / 2) / pitchX), 0, n - item.w);
+      r = clampN(Math.round((pt.y - rect.top - padTop - (item.h * pitchY - GAP) / 2) / pitchY), 0, rows - item.h);
+    } else if (dot) {
+      p = Number(dot.dataset.pageDot);
+      const spot = findSpot(occupancyOf(pages[p] ?? [], n, rows, key), n, rows, item.w, item.h);
+      if (!spot) {
+        notify('このページには空きがありません');
+        return;
+      }
+      c = spot.col;
+      r = spot.row;
+    } else {
+      return;
     }
+
+    const list = pages[p] ?? [];
+    let swap: Placed | undefined;
+    if (!fits(occupancyOf(list, n, rows, key), n, rows, c, r, item.w, item.h)) {
+      const hit = list.filter(q => q.key !== key && q.col < c + item.w && c < q.col + q.w && q.row < r + item.h && r < q.row + q.h);
+      const only = hit.length === 1 ? hit[0] : undefined;
+      if (!only || only.kind !== 'a' || only.w !== item.w || only.h !== item.h) {
+        notify('ここには置けません');
+        return;
+      }
+      swap = only;
+    }
+
+    const next: Record<string, HomePos> = {};
+    pages.forEach((l, pi) => l.forEach(it => {
+      next[it.key] = { p: pi, c: it.col, r: it.row };
+    }));
+    next[key] = { p, c, r };
+    if (swap) next[swap.key] = { p: origin.p, c: item.col, r: item.row };
+    dispatch({ type: 'setHomePos', pos: next });
+  };
+
+  const dragEnd = (key: string) => {
+    placeItem(key, lastPt.current);
     setOverKey(null);
-    setOverPage(null);
   };
 
   const activate = (app: AppDef, o: Origin) => {

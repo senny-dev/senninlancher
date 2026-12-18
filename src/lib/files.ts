@@ -1,5 +1,5 @@
 import type { AppFile, FileKind } from '../types';
-import { getBlob } from './blobs';
+import { getBlob } from './db';
 
 const CODE_EXT = ['js', 'ts', 'jsx', 'tsx', 'css', 'json', 'md', 'py', 'java', 'c', 'cpp', 'rs', 'go', 'xml', 'yml', 'yaml', 'sh'];
 

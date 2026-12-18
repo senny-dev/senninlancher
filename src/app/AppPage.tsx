@@ -8,9 +8,12 @@ import { DUR, EASE } from '../lib/motion';
 import { isLow } from '../lib/perf';
 import { bodyRefs } from '../lib/snapshot';
 
+// 余白を取り除いて全面表示するアプリ（メディア系）
+const FULLBLEED_APPS = new Set(['gallery', 'imageviewer', 'videoplayer', 'pdfviewer']);
+
 export function AppPage() {
   const { state } = useAppState();
-  const { running, appId, appOpen, origin, closeApp, goBack, openRecents } = useUi();
+  const { running, appId, appOpen, launchId, origin, closeApp, goBack, openRecents } = useUi();
   const low = isLow();
   const cx = origin?.x ?? window.innerWidth / 2;
   const cy = origin?.y ?? window.innerHeight / 2;
@@ -41,10 +44,10 @@ export function AppPage() {
             style={{ visibility: active ? 'visible' : 'hidden' }}
             initial={active ? (low ? { opacity: 0, scale: 0.98 } : { clipPath: clip(0), opacity: 0 }) : false}
             animate={active ? openState : closedState}
-            transition={{ duration: DUR.long, ease: EASE.standard }}
+            transition={{ duration: active && launchId === id ? DUR.long : 0, ease: EASE.standard }}
           >
             <div
-              className={`app-body ${id.startsWith('proj-') ? 'fullbleed' : ''}`}
+              className={`app-body ${id.startsWith('proj-') || FULLBLEED_APPS.has(id) ? 'fullbleed' : ''} ${FULLBLEED_APPS.has(id) ? 'media' : ''}`}
               ref={el => {
                 if (el) bodyRefs.set(id, el);
                 else bodyRefs.delete(id);
