@@ -44,7 +44,7 @@ export function AppPage() {
             transition={{ duration: DUR.long, ease: EASE.standard }}
           >
             <div
-              className="app-body"
+              className={`app-body ${id.startsWith('proj-') ? 'fullbleed' : ''}`}
               ref={el => {
                 if (el) bodyRefs.set(id, el);
                 else bodyRefs.delete(id);

@@ -6,7 +6,7 @@ export const MIN_W = 2;
 export const MIN_H = 2;
 export const TILE_H = 104;
 export const ROW_GAP = 12;
-export const APP_ITEM = { w: 2, h: 2 };
+export const APP_SIZE = { w: 1, h: 2 };
 
 export const clampN = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 export const colsFor = (w: number) => (w >= 600 ? 6 : 4);
@@ -52,8 +52,10 @@ export function packItems(items: Item[], cols: number, rows: number): Placed[][]
   };
   newPage();
   for (const item of items) {
-    const w = Math.max(1, Math.min(Math.max(item.w, MIN_W), cols));
-    const h = Math.max(1, Math.min(Math.max(item.h, MIN_H), rows));
+    const minW = item.kind === 'a' ? 1 : MIN_W;
+    const minH = item.kind === 'a' ? 1 : MIN_H;
+    const w = clampN(item.w, minW, cols);
+    const h = clampN(item.h, Math.min(minH, rows), rows);
     let spot = findSpot(occ, cols, rows, w, h);
     if (!spot) {
       newPage();
@@ -65,6 +67,6 @@ export function packItems(items: Item[], cols: number, rows: number): Placed[][]
   return pages;
 }
 
-export function widgetItem(id: WidgetId, size: WidgetSize): Item {
-  return { key: `w-${id}`, kind: 'w', id, w: size.w, h: size.h };
-}
+export const widgetKey = (id: WidgetId) => `w:${id}`;
+export const appKey = (id: string) => `a:${id}`;
+export type { WidgetSize };

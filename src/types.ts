@@ -32,6 +32,20 @@ export interface Todo {
   done: boolean;
 }
 
+export type FileKind = 'text' | 'code' | 'html' | 'image' | 'audio' | 'video' | 'pdf' | 'project' | 'other';
+
+export interface AppFile {
+  id: string;
+  name: string;
+  kind: FileKind;
+  mime: string;
+  size: number;
+  dir: string;
+  updated: string;
+  content?: string;
+  blobId?: string;
+}
+
 export interface AppState {
   theme: ThemeId;
   mode: Mode;
@@ -43,25 +57,18 @@ export interface AppState {
   widgets: WidgetId[];
   widgetSizes: Partial<Record<WidgetId, WidgetSize>>;
   gridVersion: number;
-  projects: Project[];
   files: AppFile[];
-  seed: number;
-  page0Apps: string[];
+  folders: string[];
+  homeOrder: string[] | null;
   appOrder: string[] | null;
+  seed: number;
+  pin: PinState | null;
+  autoLock: number;
+  setupDone: boolean;
 }
 
-export interface Project {
-  id: string;
-  name: string;
-  html: string;
-  css: string;
-  js: string;
-}
-
-export interface AppFile {
-  id: string;
-  name: string;
-  kind: 'text' | 'code' | 'html';
-  content: string;
-  updated: string;
+export interface PinState {
+  salt: string;
+  hash: string;
+  len: number;
 }

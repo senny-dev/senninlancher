@@ -1,9 +1,14 @@
 import type { AppDef, ThemeId, WidgetId, WidgetSize } from '../types';
 
 export const BUILTIN_APPS: AppDef[] = [
+  { id: 'imageviewer', name: '画像ビューア', icon: 'image', color: '#ea4335', category: 'メディア', desc: '画像を表示します。前後の画像に移動、拡大・回転ができます。' },
+  { id: 'textviewer', name: 'テキストビューア', icon: 'article', color: '#4285f4', category: '生産性', desc: 'テキストファイルの内容を表示します。' },
+  { id: 'musicplayer', name: '音楽プレーヤー', icon: 'library_music', color: '#e91e63', category: 'メディア', desc: '音声ファイルを再生します。フォルダ内の曲を順に再生できます。' },
+  { id: 'videoplayer', name: '動画プレーヤー', icon: 'smart_display', color: '#673ab7', category: 'メディア', desc: '動画ファイルを再生します。全画面表示に対応しています。' },
+  { id: 'pdfviewer', name: 'PDFビューア', icon: 'picture_as_pdf', color: '#d93025', category: 'メディア', desc: 'PDFファイルを表示します。' },
   { id: 'settings', name: '設定', icon: 'settings', color: '#5f6368', category: 'システム', desc: '外観・パフォーマンス・ホーム・データを管理します。', system: true },
-  { id: 'studio', name: 'アプリ開発スタジオ', icon: 'code_blocks', color: '#34a853', category: '開発', desc: 'HTMLとJavaScriptで小さなアプリを作り、ホームに追加できます。' },
-  { id: 'files', name: 'ファイル', icon: 'folder', color: '#fbbc04', category: '生産性', desc: '端末内のテキストやコードを作成・編集・ダウンロードします。' },
+  { id: 'studio', name: 'コードエディタ', icon: 'code_blocks', color: '#34a853', category: '開発', desc: 'コードを編集して、HTMLアプリとして実行・ホームに追加できます。' },
+  { id: 'files', name: 'ファイル', icon: 'folder', color: '#fbbc04', category: '生産性', desc: 'ファイルのアップロード・整理・表示・ダウンロードを行います。' },
   { id: 'store', name: 'ストア', icon: 'shopping_bag', color: '#4285f4', category: 'システム', desc: 'アプリをインストール・削除できます。', system: true },
   { id: 'notes', name: 'メモ帳', icon: 'edit_note', color: '#fbbc04', category: '生産性', desc: '自動保存に対応したメモアプリ。作成・編集・削除ができます。' },
   { id: 'calc', name: '電卓', icon: 'calculate', color: '#ea4335', category: 'ツール', desc: '四則演算とパーセント計算に対応した電卓。' },

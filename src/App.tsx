@@ -9,6 +9,9 @@ import { RecentsView } from './app/RecentsView';
 import { SheetHost } from './components/SheetHost';
 import { Toaster } from './components/Toaster';
 import { DialogHost } from './components/DialogHost';
+import { LockScreen } from './components/LockScreen';
+import { Setup } from './components/Setup';
+import { LockProvider } from './state/LockContext';
 
 function ThemeSync() {
   const { state } = useAppState();
@@ -25,6 +28,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AppStateProvider>
+        <LockProvider>
         <UiProvider>
           <ThemeSync />
           <Home />
@@ -33,7 +37,10 @@ export default function App() {
           <SheetHost />
           <Toaster />
           <DialogHost />
+          <Setup />
+          <LockScreen />
         </UiProvider>
+        </LockProvider>
       </AppStateProvider>
     </MotionConfig>
   );

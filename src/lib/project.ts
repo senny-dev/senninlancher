@@ -1,13 +1,14 @@
-import type { Project } from '../types';
+export interface ProjectParts {
+  html: string;
+  css: string;
+  js: string;
+}
 
-export interface Template {
+export interface Template extends ProjectParts {
   id: string;
   name: string;
   desc: string;
   icon: string;
-  html: string;
-  css: string;
-  js: string;
 }
 
 export const TEMPLATES: Template[] = [
@@ -26,7 +27,7 @@ export const TEMPLATES: Template[] = [
     desc: 'ボタンで数を数えます',
     icon: 'exposure_plus_1',
     html: '<p id="count">0</p>\n<button id="plus">+1</button>',
-    css: 'body { font-family: sans-serif; display: grid; place-items: center; min-height: 90vh; margin: 0; }\n#count { font-size: 64px; }\nbutton { height: 48px; padding: 0 28px; border: 0; border-radius: 24px; background: #1a73e8; color: #fff; font-size: 16px; }',
+    css: 'body { font-family: sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n#count { font-size: 64px; }\nbutton { height: 48px; padding: 0 28px; border: 0; border-radius: 24px; background: #1a73e8; color: #fff; font-size: 16px; }',
     js: "const count = document.getElementById('count');\ndocument.getElementById('plus').addEventListener('click', () => {\n  count.textContent = Number(count.textContent) + 1;\n});",
   },
   {
@@ -40,7 +41,20 @@ export const TEMPLATES: Template[] = [
   },
 ];
 
-export function buildDoc(p: Project): string {
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
+export function parseParts(content?: string): ProjectParts {
+  try {
+    const p = JSON.parse(content ?? '{}') as Record<string, unknown>;
+    return { html: str(p.html), css: str(p.css), js: str(p.js) };
+  } catch {
+    return { html: '', css: '', js: '' };
+  }
+}
+
+export const serializeParts = (p: ProjectParts) => JSON.stringify({ html: p.html, css: p.css, js: p.js });
+
+export function buildDoc(p: ProjectParts): string {
   if (/<html[\s>]/i.test(p.html)) return p.html;
   return [
     '<!doctype html>',

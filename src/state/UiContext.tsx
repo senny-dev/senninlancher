@@ -40,7 +40,8 @@ interface UiValue {
   appId: string | null;
   appOpen: boolean;
   origin: Origin | null;
-  openApp: (id: string, origin?: Origin) => void;
+  openApp: (id: string, origin?: Origin, param?: string) => void;
+  params: Record<string, string>;
   closeApp: () => void;
   running: string[];
   recentsOpen: boolean;
@@ -71,6 +72,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [running, setRunning] = useState<string[]>([]);
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [params, setParams] = useState<Record<string, string>>({});
   const [dialog, setDialog] = useState<DialogState | null>(null);
 
   const pushEntry = useCallback((kind: Kind) => {
@@ -126,8 +128,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
   }, [popEntry]);
 
   const openApp = useCallback(
-    (id: string, o?: Origin) => {
+    (id: string, o?: Origin, param?: string) => {
       setAppId(id);
+      if (param !== undefined) setParams(p => ({ ...p, [id]: param }));
       setOrigin(o ?? null);
       setRunning(r => [id, ...r.filter(x => x !== id)].slice(0, MAX_RUNNING));
       if (!stack.current.includes('app')) pushEntry('app');
@@ -146,13 +149,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   const killApp = useCallback(
     (id: string) => {
-      setRunning(r => r.filter(x => x !== id));
+      const next = running.filter(x => x !== id);
+      setRunning(next);
+      if (next.length === 0) setRecentsOpen(false);
       if (appOpen && appId === id) {
         setAppOpen(false);
         popEntry('app');
       }
     },
-    [appId, appOpen, popEntry],
+    [appId, appOpen, popEntry, running],
   );
 
   const goBack = useCallback(() => {
@@ -230,9 +235,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
       appId, appOpen, origin, openApp, closeApp,
       running, recentsOpen, openRecents, closeRecents, killApp, goBack,
       toast, notify, clearToast,
-      dialog, confirm, answer,
+      dialog, confirm, answer, params,
     }),
-    [sheetNode, sheetOpen, openSheet, closeSheet, appId, appOpen, origin, openApp, closeApp, running, recentsOpen, openRecents, closeRecents, killApp, goBack, toast, notify, clearToast, dialog, confirm, answer],
+    [sheetNode, sheetOpen, openSheet, closeSheet, appId, appOpen, origin, openApp, closeApp, running, recentsOpen, openRecents, closeRecents, killApp, goBack, toast, notify, clearToast, dialog, confirm, answer, params],
   );
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;
