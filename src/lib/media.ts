@@ -17,9 +17,11 @@ export interface MediaSession {
   muted: boolean;
   /** 動画アプリを離れたあとも小窓で表示するか */
   pip: boolean;
+  /** 小窓の幅（高さは16:9）。指でピンチ・角のつまみで変える */
+  pipW: number;
 }
 
-let snap: MediaSession = { fileId: null, name: '', url: null, time: 0, dur: 0, playing: false, muted: false, pip: false };
+let snap: MediaSession = { fileId: null, name: '', url: null, time: 0, dur: 0, playing: false, muted: false, pip: false, pipW: 184 };
 const subs = new Set<() => void>();
 
 const getSnap = () => snap;

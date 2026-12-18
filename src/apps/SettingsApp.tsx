@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { deleteBlob, putBlob } from '../lib/db';
 import { LOCK_WALLPAPER_BLOB, WALLPAPER_BLOB } from '../components/WallpaperLayer';
+import { clearNotices } from '../lib/notices';
+import { appById } from '../state/AppStateContext';
 import { PRESETS } from '../lib/wallpapers';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
 import { useLock } from '../state/LockContext';
@@ -15,13 +17,14 @@ import { THEMES } from '../data/catalog';
 import { withViewTransition } from '../lib/transition';
 import { EASE, DUR } from '../lib/motion';
 
-type SubPage = 'appearance' | 'animation' | 'wallpaper' | 'security' | 'home' | 'data' | 'about';
+type SubPage = 'appearance' | 'animation' | 'wallpaper' | 'security' | 'notify' | 'home' | 'data' | 'about';
 
 const ITEMS: { id: SubPage; title: string; icon: string; color: string; desc: (s: AppState) => string }[] = [
   { id: 'appearance', title: '外観', icon: 'palette', color: '#a142f4', desc: s => `${THEMES.find(t => t.id === s.theme)?.name ?? ''}・${s.mode === 'dark' ? 'ダーク' : 'ライト'}` },
   { id: 'animation', title: 'アニメーション', icon: 'animation', color: '#34a853', desc: s => `動き: ${PERF_LABEL[s.perfMode]}` },
   { id: 'wallpaper', title: '背景', icon: 'wallpaper', color: '#4285f4', desc: () => 'プリセットまたは画像を選択' },
   { id: 'security', title: '画面ロック（PIN）', icon: 'lock', color: '#ea4335', desc: s => (s.pin ? `${s.pin.len}桁のPINで保護中` : '未設定') },
+  { id: 'notify', title: '通知', icon: 'notifications', color: '#ea4335', desc: s => (s.notifyPermission === 'allowed' ? '許可しています' : s.notifyPermission === 'denied' ? 'オフ' : '未設定') },
   { id: 'home', title: 'ホーム', icon: 'home', color: '#fbbc04', desc: () => 'アプリの並び順・ウィジェット' },
   { id: 'data', title: 'データ', icon: 'database', color: '#5f6368', desc: () => 'すべてのデータを消去' },
   { id: 'about', title: '情報', icon: 'info', color: '#5f6368', desc: () => 'Workspace OS 2.1.0' },
@@ -340,6 +343,47 @@ function SecurityPage() {
   );
 }
 
+function NotifyPage() {
+  const { state, dispatch } = useAppState();
+  const { notify } = useUi();
+  const on = state.notifyPermission === 'allowed';
+  const apps = state.installed.map(id => appById(state, id)).filter((a): a is NonNullable<typeof a> => !!a && a.id !== 'store');
+  return (
+    <>
+      <div className="settings-card">
+        <div className="settings-row">
+          <div className="grow">
+            <span>通知を許可</span>
+            <small>オフにすると、どのアプリからも通知が出なくなります</small>
+          </div>
+          <Switch
+            checked={on}
+            onChange={c => {
+              dispatch({ type: 'setNotifyPermission', permission: c ? 'allowed' : 'denied' });
+              notify(c ? '通知を許可しました' : '通知をオフにしました');
+            }}
+          />
+        </div>
+      </div>
+      <p className="settings-sub-label">通知を許可するアプリ</p>
+      <div className="settings-card">
+        {apps.map(a => (
+          <div key={a.id} className="settings-row">
+            <span className="grow">{a.name}</span>
+            <Switch checked={state.notifyApps[a.id] !== false} onChange={c => dispatch({ type: 'setNotifyApp', id: a.id, on: c })} />
+          </div>
+        ))}
+      </div>
+      <div className="settings-card">
+        <div className="settings-row">
+          <span className="grow">通知をすべて消去</span>
+          <Button variant="text" onClick={() => clearNotices()}>消去</Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function HomePage() {
   const { state, dispatch } = useAppState();
   const { confirm } = useUi();
@@ -410,6 +454,7 @@ const PAGE_VIEW: Record<SubPage, () => JSX.Element> = {
   animation: AnimationPage,
   wallpaper: WallpaperPage,
   security: SecurityPage,
+  notify: NotifyPage,
   home: HomePage,
   data: DataPage,
   about: AboutPage,

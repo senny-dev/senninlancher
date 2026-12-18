@@ -42,6 +42,8 @@ export type Action =
   | { type: 'setWallpaper'; wallpaper: Wallpaper | null }
   | { type: 'setLockWallpaper'; wallpaper: Wallpaper | null }
   | { type: 'setWallpaperLinked'; linked: boolean }
+  | { type: 'setNotifyPermission'; permission: 'allowed' | 'denied' }
+  | { type: 'setNotifyApp'; id: string; on: boolean }
   | { type: 'reset' };
 
 function isArray<T>(v: unknown): v is T[] {
@@ -127,6 +129,8 @@ function sanitize(raw: Record<string, unknown>): AppState {
     wallpaper: sanitizeWallpaper(raw.wallpaper),
     lockWallpaper: sanitizeWallpaper(raw.lockWallpaper),
     wallpaperLinked: raw.wallpaperLinked !== false,
+    notifyPermission: raw.notifyPermission === 'allowed' || raw.notifyPermission === 'denied' ? raw.notifyPermission : 'unset',
+    notifyApps: isRecord(raw.notifyApps) ? (raw.notifyApps as Record<string, boolean>) : {},
     pin: sanitizePin(raw.pin),
     autoLock: typeof raw.autoLock === 'number' ? raw.autoLock : 0,
     setupDone: raw.setupDone === true || typeof raw.seed === 'number' || typeof raw.gridVersion === 'number' || isArray<string>(raw.installed),
@@ -223,6 +227,10 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, wallpaper: a.wallpaper };
     case 'setLockWallpaper':
       return { ...s, lockWallpaper: a.wallpaper };
+    case 'setNotifyPermission':
+      return { ...s, notifyPermission: a.permission };
+    case 'setNotifyApp':
+      return { ...s, notifyApps: { ...s.notifyApps, [a.id]: a.on } };
     case 'setWallpaperLinked':
       // 別々にする瞬間、今のホームの背景をロック画面の初期値としてコピーする
       return { ...s, wallpaperLinked: a.linked, lockWallpaper: !a.linked && !s.lockWallpaper ? s.wallpaper : s.lockWallpaper };

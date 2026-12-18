@@ -7,6 +7,8 @@ import { timeLabel } from '../lib/format';
 import { Icon, IconButton } from '../components/Controls';
 import { ThemeSheet, WidgetPickerSheet } from '../sheets/Sheets';
 import { CalendarSheet } from '../sheets/CalendarSheet';
+import { NoticeSheet } from '../components/Notices';
+import { useNotices } from '../lib/notices';
 import { HomePages } from './HomePages';
 import { APP_SIZE, GAP, SUB_ROW, clampN, packItems, widgetCellsFor, type Item } from '../lib/layout';
 import { WIDGET_META } from '../data/catalog';
@@ -19,6 +21,17 @@ function HeaderClock() {
     <motion.button type="button" className="clock" whileTap={{ scale: 0.95 }} aria-label="カレンダーを開く" onClick={() => openSheet(<CalendarSheet />)}>
       <span className="clock-time">{timeLabel(now)}</span>
       <span className="clock-date">{now.toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })}</span>
+    </motion.button>
+  );
+}
+
+function NoticeButton() {
+  const { unread } = useNotices();
+  const { openSheet } = useUi();
+  return (
+    <motion.button type="button" className="icon-btn notice-btn" whileTap={{ scale: 0.9 }} aria-label={unread ? `通知（未読${unread}件）` : '通知'} onClick={() => openSheet(<NoticeSheet />)}>
+      <Icon name="notifications" />
+      {unread > 0 && <span className="notice-badge">{unread > 9 ? '9+' : unread}</span>}
     </motion.button>
   );
 }
@@ -156,6 +169,7 @@ export function Home() {
       <header className="home-top">
         <HeaderClock />
         <div className="head-actions">
+          <NoticeButton />
           <IconButton icon="palette" label="テーマ" onClick={() => openSheet(<ThemeSheet />)} />
           <IconButton icon="widgets" label="ウィジェット" onClick={() => openSheet(<WidgetPickerSheet />)} />
         </div>

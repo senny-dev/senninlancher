@@ -85,6 +85,10 @@ export interface AppState {
   lockWallpaper: Wallpaper | null;
   /** true: ホームとロック画面で同じ背景 / false: 別々の背景 */
   wallpaperLinked: boolean;
+  /** 通知の許可: unset=未回答（起動時に聞く）/ allowed / denied */
+  notifyPermission: 'unset' | 'allowed' | 'denied';
+  /** アプリごとの通知の許可（未設定は許可） */
+  notifyApps: Record<string, boolean>;
 }
 
 export interface PinState {
