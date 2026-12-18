@@ -1,17 +1,13 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAppState } from '../state/AppStateContext';
 import { useUi, type Origin } from '../state/UiContext';
 import { AppIcon, Icon } from '../components/Controls';
 import { isLow } from '../lib/perf';
 import { enter } from '../lib/motion';
+import { TILE_H, ROW_GAP } from '../lib/layout';
 import { AppActionSheet } from '../sheets/Sheets';
 import type { AppDef } from '../types';
-
-export const TILE_H = 104;
-export const ROW_GAP = 12;
-export const colsFor = (w: number) => (w >= 600 ? 6 : 4);
-export const clampN = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 interface TileProps {
   app: AppDef;
@@ -93,35 +89,70 @@ interface AppPagesProps {
   editing: boolean;
   cols: number;
   rows: number;
+  widgetPageCount: number;
+  pagerRef: RefObject<HTMLDivElement>;
 }
 
-export function AppPages({ apps, editing, cols, rows }: AppPagesProps) {
+export function AppPages({ apps, editing, cols, rows, widgetPageCount, pagerRef }: AppPagesProps) {
   const { dispatch } = useAppState();
   const { openApp, openSheet } = useUi();
   const [overId, setOverId] = useState<string | null>(null);
+  const [overPage, setOverPage] = useState<number | null>(null);
+  const edgeAt = useRef(0);
   const perPage = cols * rows;
   const pages: AppDef[][] = [];
   for (let i = 0; i < apps.length; i += perPage) pages.push(apps.slice(i, i + perPage));
   if (!pages.length) pages.push([]);
 
   const dragMove = (id: string, e: PointerEvent) => {
-    const hit = document
-      .elementsFromPoint(e.clientX, e.clientY)
+    const els = document.elementsFromPoint(e.clientX, e.clientY);
+    const tile = els
       .map(el => (el as HTMLElement).closest<HTMLElement>('[data-app-id]'))
       .find((el): el is HTMLElement => el !== null && el.dataset.appId !== id);
-    setOverId(hit?.dataset.appId ?? null);
+    const dot = els
+      .map(el => (el as HTMLElement).closest<HTMLElement>('[data-page-dot]'))
+      .find((el): el is HTMLElement => el !== null);
+    setOverId(tile?.dataset.appId ?? null);
+    const target = dot ? Number(dot.dataset.pageDot) - widgetPageCount : null;
+    setOverPage(!tile && target !== null && target >= 0 ? target : null);
+
+    const pager = pagerRef.current;
+    if (!pager || !pager.clientWidth) return;
+    const rect = pager.getBoundingClientRect();
+    const now = Date.now();
+    const nearLeft = e.clientX < rect.left + 28;
+    const nearRight = e.clientX > rect.right - 28;
+    if (now - edgeAt.current > 700 && (nearLeft || nearRight)) {
+      const cur = Math.round(pager.scrollLeft / pager.clientWidth);
+      const next = Math.max(0, Math.min(pager.children.length - 1, cur + (nearLeft ? -1 : 1)));
+      pager.scrollTo({ left: next * pager.clientWidth, behavior: 'smooth' });
+      edgeAt.current = now;
+    }
   };
 
   const dragEnd = (id: string) => {
-    if (overId && overId !== id) {
-      const next = apps.map(a => a.id);
-      const from = next.indexOf(id);
-      const to = next.indexOf(overId);
-      next.splice(from, 1);
-      next.splice(to, 0, id);
-      dispatch({ type: 'setAppOrder', order: next });
+    const ids = apps.map(a => a.id);
+    const from = ids.indexOf(id);
+    const next = [...ids];
+    if (from >= 0) {
+      if (overId && overId !== id) {
+        const to = ids.indexOf(overId);
+        if (to >= 0) {
+          next.splice(from, 1);
+          next.splice(to, 0, id);
+          dispatch({ type: 'setAppOrder', order: next });
+        }
+      } else if (overPage !== null) {
+        const to = Math.min(overPage * perPage, ids.length - 1);
+        if (to >= 0 && to !== from) {
+          next.splice(from, 1);
+          next.splice(from < to ? to - 1 : to, 0, id);
+          dispatch({ type: 'setAppOrder', order: next });
+        }
+      }
     }
     setOverId(null);
+    setOverPage(null);
   };
 
   const activate = (app: AppDef, o: Origin) => {

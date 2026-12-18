@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatch, type ReactNode } from 'react';
-import type { AppDef, AppState, Mode, Note, PerfMode, ThemeId, Todo, WidgetId, WidgetSize } from '../types';
+import type { AppDef, AppFile, AppState, Mode, Note, PerfMode, Project, ThemeId, Todo, WidgetId, WidgetSize } from '../types';
 import { BUILTIN_APPS, THEMES, WIDGET_IDS } from '../data/catalog';
 
 const KEY = 'workspace_os_react_v1';
@@ -23,7 +23,12 @@ export type Action =
   | { type: 'removeWidget'; id: WidgetId }
   | { type: 'setAppOrder'; order: string[] }
   | { type: 'setWidgetSize'; id: WidgetId; size: WidgetSize }
-  | { type: 'setPerfMode'; mode: PerfMode };
+  | { type: 'setPerfMode'; mode: PerfMode }
+  | { type: 'saveProject'; project: Project }
+  | { type: 'deleteProject'; id: string }
+  | { type: 'saveFile'; file: AppFile }
+  | { type: 'deleteFile'; id: string }
+  | { type: 'reset' };
 
 function isArray<T>(v: unknown): v is T[] {
   return Array.isArray(v);
@@ -38,7 +43,9 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 }
 
 function sanitize(raw: Record<string, unknown>): AppState {
-  const installed = isArray<string>(raw.installed) ? raw.installed : DEFAULT_INSTALLED;
+  const SEED_APPS = ['settings', 'studio', 'files'];
+  const base = isArray<string>(raw.installed) ? raw.installed : DEFAULT_INSTALLED;
+  const installed = raw.seed === 2 ? base : [...base, ...SEED_APPS.filter(id => !base.includes(id))];
   const widgets = (isArray<string>(raw.widgets) ? raw.widgets : [])
     .map(w => (w === 'todos' ? 'tasks' : w))
     .filter((w): w is WidgetId => (WIDGET_IDS as string[]).includes(w));
@@ -56,6 +63,9 @@ function sanitize(raw: Record<string, unknown>): AppState {
     perfMode: raw.perfMode === 'low' || raw.perfMode === 'full' ? raw.perfMode : 'auto',
     widgetSizes: raw.gridVersion === 2 && isRecord(raw.widgetSizes) ? (raw.widgetSizes as AppState['widgetSizes']) : {},
     gridVersion: 2,
+    projects: isArray<Project>(raw.projects) ? raw.projects : [],
+    files: isArray<AppFile>(raw.files) ? raw.files : [],
+    seed: 2,
   };
 }
 
@@ -111,6 +121,27 @@ function reducer(s: AppState, a: Action): AppState {
       return { ...s, widgetSizes: { ...s.widgetSizes, [a.id]: a.size } };
     case 'setPerfMode':
       return { ...s, perfMode: a.mode };
+    case 'saveProject': {
+      const exists = s.projects.some(p => p.id === a.project.id);
+      return { ...s, projects: exists ? s.projects.map(p => (p.id === a.project.id ? a.project : p)) : [...s.projects, a.project] };
+    }
+    case 'deleteProject': {
+      const appId = `proj-${a.id}`;
+      return {
+        ...s,
+        projects: s.projects.filter(p => p.id !== a.id),
+        custom: s.custom.filter(c => c.id !== appId),
+        installed: s.installed.filter(x => x !== appId),
+      };
+    }
+    case 'saveFile': {
+      const exists = s.files.some(f => f.id === a.file.id);
+      return { ...s, files: exists ? s.files.map(f => (f.id === a.file.id ? a.file : f)) : [...s.files, a.file] };
+    }
+    case 'deleteFile':
+      return { ...s, files: s.files.filter(f => f.id !== a.id) };
+    case 'reset':
+      return sanitize({});
   }
 }
 

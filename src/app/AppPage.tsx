@@ -3,6 +3,7 @@ import { appById, useAppState } from '../state/AppStateContext';
 import { useUi } from '../state/UiContext';
 import { Icon } from '../components/Controls';
 import { APP_VIEWS } from '../apps/registry';
+import { ProjectView } from '../apps/StudioApp';
 import { DUR, EASE } from '../lib/motion';
 import { isLow } from '../lib/perf';
 import { bodyRefs } from '../lib/snapshot';
@@ -21,7 +22,7 @@ export function AppPage() {
       {running.map(id => {
         const app = appById(state, id);
         const View = APP_VIEWS[id];
-        if (!app || !View) return null;
+        if (!app) return null;
         const active = appOpen && appId === id;
         const openState = low
           ? { opacity: 1, scale: 1, visibility: 'visible' }
@@ -49,7 +50,7 @@ export function AppPage() {
                 else bodyRefs.delete(id);
               }}
             >
-              <View />
+              {View ? <View /> : <ProjectView id={id} />}
             </div>
             <nav className="gnav" aria-label="操作">
               <motion.button type="button" className="gbtn" aria-label="戻る" whileTap={{ scale: 0.92 }} onClick={goBack}>

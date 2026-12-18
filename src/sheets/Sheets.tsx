@@ -10,7 +10,7 @@ import { PICK_COLORS, PICK_ICONS, THEMES, WIDGET_IDS, WIDGET_META } from '../dat
 import { WIDGET_BODY } from '../home/widgets';
 import type { AppDef } from '../types';
 
-function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+export function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} className={`switch ${checked ? 'on' : ''}`} onClick={() => onChange(!checked)}>
       <motion.span layout className="switch-knob" transition={{ type: 'spring', stiffness: 600, damping: 36 }} />

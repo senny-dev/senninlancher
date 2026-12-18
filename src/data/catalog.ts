@@ -1,6 +1,9 @@
 import type { AppDef, ThemeId, WidgetId, WidgetSize } from '../types';
 
 export const BUILTIN_APPS: AppDef[] = [
+  { id: 'settings', name: '設定', icon: 'settings', color: '#5f6368', category: 'システム', desc: '外観・パフォーマンス・ホーム・データを管理します。', system: true },
+  { id: 'studio', name: 'アプリ開発スタジオ', icon: 'code_blocks', color: '#34a853', category: '開発', desc: 'HTMLとJavaScriptで小さなアプリを作り、ホームに追加できます。' },
+  { id: 'files', name: 'ファイル', icon: 'folder', color: '#fbbc04', category: '生産性', desc: '端末内のテキストやコードを作成・編集・ダウンロードします。' },
   { id: 'store', name: 'ストア', icon: 'shopping_bag', color: '#4285f4', category: 'システム', desc: 'アプリをインストール・削除できます。', system: true },
   { id: 'notes', name: 'メモ帳', icon: 'edit_note', color: '#fbbc04', category: '生産性', desc: '自動保存に対応したメモアプリ。作成・編集・削除ができます。' },
   { id: 'calc', name: '電卓', icon: 'calculate', color: '#ea4335', category: 'ツール', desc: '四則演算とパーセント計算に対応した電卓。' },

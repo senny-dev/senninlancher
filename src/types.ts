@@ -43,5 +43,22 @@ export interface AppState {
   widgets: WidgetId[];
   widgetSizes: Partial<Record<WidgetId, WidgetSize>>;
   gridVersion: number;
+  projects: Project[];
+  files: AppFile[];
+  seed: number;
   appOrder: string[] | null;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface AppFile {
+  id: string;
+  name: string;
+  kind: 'text' | 'code' | 'html';
+  content: string;
+  updated: string;
 }

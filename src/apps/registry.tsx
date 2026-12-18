@@ -9,6 +9,9 @@ import { PaintApp } from './PaintApp';
 import { PaletteApp } from './PaletteApp';
 import { JsonApp, CounterApp, Base64App } from './TextApps';
 import { PasswordApp, PomodoroApp } from './UtilityApps';
+import { SettingsApp } from './SettingsApp';
+import { StudioApp } from './StudioApp';
+import { FilesApp } from './FilesApp';
 
 export const APP_VIEWS: Record<string, ComponentType> = {
   store: StoreApp,
@@ -24,4 +27,7 @@ export const APP_VIEWS: Record<string, ComponentType> = {
   password: PasswordApp,
   pomodoro: PomodoroApp,
   base64: Base64App,
+  settings: SettingsApp,
+  studio: StudioApp,
+  files: FilesApp,
 };
