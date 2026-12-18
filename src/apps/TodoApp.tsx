@@ -3,10 +3,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useAppState } from '../state/AppStateContext';
 import { Button, Icon } from '../components/Controls';
 import { uid } from '../lib/format';
+import { useUi } from '../state/UiContext';
 
 export function TodoApp() {
   const { state, dispatch } = useAppState();
   const [text, setText] = useState('');
+  const { confirm } = useUi();
   const total = state.todos.length;
   const done = state.todos.filter(t => t.done).length;
 
@@ -51,7 +53,7 @@ export function TodoApp() {
                 </motion.span>
               </button>
               <span className="todo-text">{t.text}</span>
-              <motion.button type="button" className="icon-btn sm" aria-label="削除" whileTap={{ scale: 0.85 }} onClick={() => dispatch({ type: 'deleteTodo', id: t.id })}>
+              <motion.button type="button" className="icon-btn sm" aria-label="削除" whileTap={{ scale: 0.85 }} onClick={() => confirm({ title: 'タスクを削除', message: `「${t.text}」を削除します。`, confirmLabel: '削除', danger: true }).then(ok => { if (ok) dispatch({ type: 'deleteTodo', id: t.id }); })}>
                 <Icon name="delete" size={18} />
               </motion.button>
             </motion.div>

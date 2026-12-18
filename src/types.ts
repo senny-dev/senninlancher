@@ -42,5 +42,6 @@ export interface AppState {
   todos: Todo[];
   widgets: WidgetId[];
   widgetSizes: Partial<Record<WidgetId, WidgetSize>>;
+  gridVersion: number;
   appOrder: string[] | null;
 }

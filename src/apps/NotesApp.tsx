@@ -8,7 +8,7 @@ import type { Note } from '../types';
 
 export function NotesApp() {
   const { state, dispatch } = useAppState();
-  const { notify } = useUi();
+  const { notify, confirm } = useUi();
   const [activeId, setActiveId] = useState<string | null>(state.notes[0]?.id ?? null);
   const active = state.notes.find(n => n.id === activeId);
 
@@ -22,8 +22,10 @@ export function NotesApp() {
     if (active) dispatch({ type: 'updateNote', id: active.id, patch: { ...p, updated: todayLabel() } });
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!active) return;
+    const ok = await confirm({ title: 'メモを削除', message: 'このメモを削除します。元に戻せません。', confirmLabel: '削除', danger: true });
+    if (!ok) return;
     const rest = state.notes.filter(n => n.id !== active.id);
     dispatch({ type: 'deleteNote', id: active.id });
     setActiveId(rest[0]?.id ?? null);

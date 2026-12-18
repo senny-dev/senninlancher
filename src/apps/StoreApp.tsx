@@ -9,7 +9,7 @@ import { AppIcon, Button, Icon } from '../components/Controls';
 export function StoreApp() {
   const { state } = useAppState();
   const { install, uninstall } = useAppActions();
-  const { openApp } = useUi();
+  const { openApp, confirm } = useUi();
   const [category, setCategory] = useState('すべて');
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -54,7 +54,7 @@ export function StoreApp() {
                 <div className="sc-act">
                   {inst ? (
                     <>
-                      <Button variant="text" className="danger" icon="delete" onClick={() => uninstall(a.id)}>削除</Button>
+                      <Button variant="text" className="danger" icon="delete" onClick={() => confirm({ title: 'アプリを削除', message: `「${a.name}」を削除します。`, confirmLabel: '削除', danger: true }).then(ok => { if (ok) uninstall(a.id); })}>削除</Button>
                       <Button variant="tonal" onClick={() => openApp(a.id)}>開く</Button>
                     </>
                   ) : (

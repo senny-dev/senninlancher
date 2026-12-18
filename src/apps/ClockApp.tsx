@@ -4,6 +4,7 @@ import { useNow } from '../lib/hooks';
 import { fmtSec, pad } from '../lib/format';
 import { useUi } from '../state/UiContext';
 import { Button } from '../components/Controls';
+import { Stepper } from '../components/Forms';
 
 const fmtMs = (ms: number) => `${pad(Math.floor(ms / 60000))}:${pad(Math.floor((ms % 60000) / 1000))}.${Math.floor((ms % 1000) / 100)}`;
 
@@ -86,7 +87,7 @@ export function ClockApp() {
           <h4>タイマー（秒）</h4>
           <div className="mono lg">{fmtSec(cdLeft)}</div>
           <div className="row">
-            <input className="field sm" type="number" inputMode="numeric" min={1} max={3600} value={cdInput} onChange={e => setCdInput(Number(e.target.value))} />
+            <Stepper value={cdInput} min={10} max={3600} step={10} format={fmtSec} onChange={setCdInput} />
             <Button onClick={cdToggle}>{cdOn ? '一時停止' : '開始'}</Button>
           </div>
         </div>

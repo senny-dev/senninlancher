@@ -7,6 +7,7 @@ import { Home } from './home/Home';
 import { AppPage } from './app/AppPage';
 import { SheetHost } from './components/SheetHost';
 import { Toaster } from './components/Toaster';
+import { DialogHost } from './components/DialogHost';
 
 function ThemeSync() {
   const { state } = useAppState();
@@ -29,6 +30,7 @@ export default function App() {
           <AppPage />
           <SheetHost />
           <Toaster />
+          <DialogHost />
         </UiProvider>
       </AppStateProvider>
     </MotionConfig>

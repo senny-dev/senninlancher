@@ -10,33 +10,35 @@ import { DUR, enter } from '../lib/motion';
 import { isLow } from '../lib/perf';
 import type { WidgetId, WidgetSize } from '../types';
 
-export const ROW_UNIT = 112;
+export const SUB_ROW = 56;
 export const GAP = 12;
-const MAX_H = 3;
+const MIN_W = 2;
+const MIN_H = 2;
+const MAX_H = 8;
 
-const colsFor = (w: number) => (w >= 840 ? 6 : w >= 600 ? 4 : 2);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const cellsFor = (w: number) => (w >= 840 ? 6 : w >= 600 ? 4 : 2);
 
-function useColumns() {
-  const [cols, setCols] = useState(() => colsFor(window.innerWidth));
+function useSubColumns() {
+  const [n, setN] = useState(() => cellsFor(window.innerWidth) * 2);
   useEffect(() => {
-    const onResize = () => setCols(colsFor(window.innerWidth));
+    const onResize = () => setN(cellsFor(window.innerWidth) * 2);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  return cols;
+  return n;
 }
 
 interface ResizeHandleProps {
   id: WidgetId;
   size: WidgetSize;
-  cols: number;
+  n: number;
   boardRef: RefObject<HTMLElement>;
 }
 
-function ResizeHandle({ id, size, cols, boardRef }: ResizeHandleProps) {
+function ResizeHandle({ id, size, n, boardRef }: ResizeHandleProps) {
   const { dispatch } = useAppState();
-  const start = useRef<{ x: number; y: number; w: number; h: number; cell: number } | null>(null);
+  const start = useRef<{ x: number; y: number; w: number; h: number; pitch: number } | null>(null);
 
   const onDown = (e: ReactPointerEvent<HTMLSpanElement>) => {
     const board = boardRef.current;
@@ -44,15 +46,15 @@ function ResizeHandle({ id, size, cols, boardRef }: ResizeHandleProps) {
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const cell = (board.clientWidth - GAP * (cols - 1)) / cols;
-    start.current = { x: e.clientX, y: e.clientY, w: Math.min(size.w, cols), h: size.h, cell };
+    const cell = (board.clientWidth - GAP * (n - 1)) / n;
+    start.current = { x: e.clientX, y: e.clientY, w: clamp(size.w, MIN_W, n), h: clamp(size.h, MIN_H, MAX_H), pitch: cell + GAP };
   };
 
   const onMove = (e: ReactPointerEvent<HTMLSpanElement>) => {
     const s = start.current;
     if (!s) return;
-    const w = clamp(s.w + Math.round((e.clientX - s.x) / (s.cell + GAP)), 1, cols);
-    const h = clamp(s.h + Math.round((e.clientY - s.y) / (ROW_UNIT + GAP)), 1, MAX_H);
+    const w = clamp(s.w + Math.round((e.clientX - s.x) / s.pitch), MIN_W, n);
+    const h = clamp(s.h + Math.round((e.clientY - s.y) / (SUB_ROW + GAP)), MIN_H, MAX_H);
     if (w !== size.w || h !== size.h) dispatch({ type: 'setWidgetSize', id, size: { w, h } });
   };
 
@@ -79,8 +81,8 @@ function ResizeHandle({ id, size, cols, boardRef }: ResizeHandleProps) {
 
 export function WidgetBoard({ editing, onEnterEdit }: { editing: boolean; onEnterEdit: () => void }) {
   const { state, dispatch } = useAppState();
-  const { openApp, openSheet } = useUi();
-  const cols = useColumns();
+  const { openApp, openSheet, confirm } = useUi();
+  const n = useSubColumns();
   const boardRef = useRef<HTMLElement>(null);
   const pressTimer = useRef(0);
   const low = isLow();
@@ -95,14 +97,15 @@ export function WidgetBoard({ editing, onEnterEdit }: { editing: boolean; onEnte
       ref={boardRef}
       className="widget-board"
       aria-label="ウィジェット"
-      style={{ '--cols': cols, '--row': `${ROW_UNIT}px`, '--gap': `${GAP}px` } as CSSProperties}
+      style={{ '--n': n, '--sub-row': `${SUB_ROW}px`, '--gap': `${GAP}px` } as CSSProperties}
     >
       <AnimatePresence mode="popLayout">
         {state.widgets.map((id, index) => {
           const Body = WIDGET_BODY[id];
           const meta = WIDGET_META[id];
           const size = sizeOf(id);
-          const w = Math.min(size.w, cols);
+          const w = clamp(size.w, MIN_W, n);
+          const h = clamp(size.h, MIN_H, MAX_H);
           const link = meta.openApp && !editing ? meta.openApp : undefined;
           const wiggle = editing && !low;
           return (
@@ -110,7 +113,7 @@ export function WidgetBoard({ editing, onEnterEdit }: { editing: boolean; onEnte
               key={id}
               layout
               className={`widget w-${id} ${editing ? 'editing' : ''} ${link ? 'link' : ''}`}
-              style={{ gridColumn: `span ${w}`, gridRow: `span ${size.h}` }}
+              style={{ gridColumn: `span ${w}`, gridRow: `span ${h}` }}
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1, rotate: wiggle ? [-0.4, 0.4, -0.4] : 0 }}
               exit={{ opacity: 0, scale: 0.94 }}
@@ -142,14 +145,15 @@ export function WidgetBoard({ editing, onEnterEdit }: { editing: boolean; onEnte
                     initial={{ scale: 0 }}
                     animate={{ scale: 1, transition: { duration: DUR.short } }}
                     whileTap={{ scale: 0.88 }}
-                    onClick={e => {
+                    onClick={async e => {
                       e.stopPropagation();
-                      dispatch({ type: 'removeWidget', id });
+                      const ok = await confirm({ title: 'ウィジェットを削除', message: `「${meta.name}」をホームから削除します。`, confirmLabel: '削除', danger: true });
+                      if (ok) dispatch({ type: 'removeWidget', id });
                     }}
                   >
                     <Icon name="close" size={16} />
                   </motion.button>
-                  <ResizeHandle id={id} size={size} cols={cols} boardRef={boardRef} />
+                  <ResizeHandle id={id} size={{ w, h }} n={n} boardRef={boardRef} />
                 </>
               )}
             </motion.div>

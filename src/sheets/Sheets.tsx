@@ -87,16 +87,16 @@ export function AddShortcutSheet() {
   };
 
   return (
-    <form className="form" onSubmit={submit}>
+    <form className="form" noValidate onSubmit={submit}>
       <h3 className="st">ショートカット追加</h3>
       <p className="ss">Webサイトをホーム画面に追加します</p>
       <label className="lbl">
         名前
-        <input className="field" value={name} maxLength={24} placeholder="例: Google" required onChange={e => setName(e.target.value)} />
+        <input className="field" value={name} maxLength={24} placeholder="例: Google" onChange={e => setName(e.target.value)} />
       </label>
       <label className="lbl">
         URL
-        <input className="field" type="url" inputMode="url" value={url} placeholder="https://example.com" required onChange={e => setUrl(e.target.value)} />
+        <input className="field" inputMode="url" value={url} placeholder="https://example.com" onChange={e => setUrl(e.target.value)} />
       </label>
       <label className="lbl">
         説明
@@ -126,7 +126,7 @@ export function AddShortcutSheet() {
 
 export function AppActionSheet({ id }: { id: string }) {
   const { state } = useAppState();
-  const { closeSheet } = useUi();
+  const { closeSheet, confirm } = useUi();
   const { uninstall } = useAppActions();
   const app = appById(state, id);
   if (!app) return null;
@@ -146,7 +146,9 @@ export function AppActionSheet({ id }: { id: string }) {
           whileTap={{ scale: 0.98 }}
           onClick={() => {
             closeSheet();
-            uninstall(id);
+            confirm({ title: app.url ? 'ショートカットを削除' : 'アプリを削除', message: `「${app.name}」を削除します。`, confirmLabel: '削除', danger: true }).then(ok => {
+              if (ok) uninstall(id);
+            });
           }}
         >
           <Icon name="delete" />

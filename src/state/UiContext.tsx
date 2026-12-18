@@ -18,6 +18,18 @@ export interface Toast {
   action?: ToastAction;
 }
 
+export interface ConfirmOptions {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+}
+
+export interface DialogState extends ConfirmOptions {
+  id: number;
+}
+
 interface UiValue {
   sheetNode: ReactNode;
   sheetOpen: boolean;
@@ -32,6 +44,9 @@ interface UiValue {
   toast: Toast | null;
   notify: (message: string, action?: ToastAction) => void;
   clearToast: () => void;
+  dialog: DialogState | null;
+  confirm: (o: ConfirmOptions) => Promise<boolean>;
+  answer: (v: boolean) => void;
 }
 
 const UiContext = createContext<UiValue | null>(null);
@@ -40,6 +55,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const stack = useRef<Kind[]>([]);
   const ignorePop = useRef(0);
   const toastTimer = useRef(0);
+  const resolver = useRef<((v: boolean) => void) | null>(null);
   const [sheetNode, setSheetNode] = useState<ReactNode>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [appId, setAppId] = useState<string | null>(null);
@@ -47,6 +63,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
 
   const pushEntry = useCallback((kind: Kind) => {
     stack.current.push(kind);
@@ -69,6 +86,23 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const answer = useCallback((v: boolean) => {
+    const r = resolver.current;
+    resolver.current = null;
+    setDialog(null);
+    r?.(v);
+  }, []);
+
+  const confirm = useCallback(
+    (o: ConfirmOptions) =>
+      new Promise<boolean>(resolve => {
+        resolver.current?.(false);
+        resolver.current = resolve;
+        setDialog({ ...o, id: Date.now() });
+      }),
+    [],
+  );
+
   useEffect(() => {
     try {
       history.pushState({ trap: true }, '');
@@ -77,6 +111,13 @@ export function UiProvider({ children }: { children: ReactNode }) {
     const onPop = () => {
       if (ignorePop.current > 0) {
         ignorePop.current--;
+        return;
+      }
+      if (resolver.current) {
+        answer(false);
+        try {
+          history.pushState({ trap: true }, '');
+        } catch {}
         return;
       }
       const top = stack.current.pop();
@@ -91,6 +132,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (resolver.current) {
+        answer(false);
+        return;
+      }
       const top = stack.current.at(-1);
       if (top === 'sheet') {
         setSheetOpen(false);
@@ -107,7 +152,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       removeEventListener('popstate', onPop);
       removeEventListener('keydown', onKey);
     };
-  }, [popEntry]);
+  }, [popEntry, answer]);
 
   const openSheet = useCallback(
     (node: ReactNode) => {
@@ -155,8 +200,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
       sheetNode, sheetOpen, openSheet, closeSheet,
       appId, appOpen, origin, openApp, closeApp,
       recent, toast, notify, clearToast,
+      dialog, confirm, answer,
     }),
-    [sheetNode, sheetOpen, openSheet, closeSheet, appId, appOpen, origin, openApp, closeApp, recent, toast, notify, clearToast],
+    [sheetNode, sheetOpen, openSheet, closeSheet, appId, appOpen, origin, openApp, closeApp, recent, toast, notify, clearToast, dialog, confirm, answer],
   );
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;

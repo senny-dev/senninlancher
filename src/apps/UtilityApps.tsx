@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Button } from '../components/Controls';
+import { Checkbox, Slider } from '../components/Forms';
 import { useUi } from '../state/UiContext';
 import { copyText, fmtSec } from '../lib/format';
 
@@ -31,19 +32,19 @@ export function PasswordApp() {
   return (
     <div className="form">
       <div className="pw-row">
-        <motion.output key={pw} className="pw-out mono" initial={{ opacity: 0.4 }} animate={{ opacity: 1 }}>
+        <motion.output key={pw} className="pw-out mono" initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
           {pw}
         </motion.output>
         <Button variant="tonal" onClick={() => copyText(pw).then(ok => notify(ok ? 'パスワードをコピーしました' : 'コピーに失敗しました'))}>コピー</Button>
       </div>
-      <label className="lbl-inline">
-        長さ <b className="mono">{len}</b>
-        <input type="range" min={8} max={40} value={len} onChange={e => setLen(Number(e.target.value))} />
-      </label>
+      <div className="slider-row">
+        <span className="lbl-s">長さ {len}</span>
+        <Slider label="パスワードの長さ" value={len} min={8} max={40} onChange={setLen} />
+      </div>
       <div className="row wrap">
-        <label className="check"><input type="checkbox" checked={upper} onChange={e => setUpper(e.target.checked)} />大文字</label>
-        <label className="check"><input type="checkbox" checked={digits} onChange={e => setDigits(e.target.checked)} />数字</label>
-        <label className="check"><input type="checkbox" checked={symbols} onChange={e => setSymbols(e.target.checked)} />記号</label>
+        <Checkbox checked={upper} onChange={setUpper} label="大文字" />
+        <Checkbox checked={digits} onChange={setDigits} label="数字" />
+        <Checkbox checked={symbols} onChange={setSymbols} label="記号" />
       </div>
       <Button onClick={() => setPw(generate())}>再生成</Button>
     </div>

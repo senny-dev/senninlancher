@@ -54,7 +54,8 @@ function sanitize(raw: Record<string, unknown>): AppState {
     widgets,
     appOrder: isArray<string>(raw.appOrder) ? raw.appOrder : null,
     perfMode: raw.perfMode === 'low' || raw.perfMode === 'full' ? raw.perfMode : 'auto',
-    widgetSizes: isRecord(raw.widgetSizes) ? (raw.widgetSizes as AppState['widgetSizes']) : {},
+    widgetSizes: raw.gridVersion === 2 && isRecord(raw.widgetSizes) ? (raw.widgetSizes as AppState['widgetSizes']) : {},
+    gridVersion: 2,
   };
 }
 

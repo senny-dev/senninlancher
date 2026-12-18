@@ -8,6 +8,7 @@ import { AddShortcutSheet, ThemeSheet, WidgetPickerSheet } from '../sheets/Sheet
 import { CalendarSheet } from '../sheets/CalendarSheet';
 import { AppGrid } from './AppGrid';
 import { WidgetBoard } from './WidgetBoard';
+import { SearchBar } from './SearchBar';
 
 function HeaderClock() {
   const { openSheet } = useUi();
@@ -88,6 +89,7 @@ export function Home() {
         )}
       </AnimatePresence>
 
+      <SearchBar />
       <WidgetBoard editing={editing} onEnterEdit={() => setEditing(true)} />
       <AppGrid editing={editing} />
     </main>

@@ -26,7 +26,7 @@ export function Button({ variant = 'filled', icon, className, children, ...rest 
 
 export function IconButton({ icon, label, onClick, className }: { icon: string; label: string; onClick: () => void; className?: string }) {
   return (
-    <motion.button type="button" className={`icon-btn ${className ?? ''}`} aria-label={label} title={label} whileTap={{ scale: 0.86 }} onClick={onClick}>
+    <motion.button type="button" className={`icon-btn ${className ?? ''}`} aria-label={label} whileTap={{ scale: 0.9 }} onClick={onClick}>
       <Icon name={icon} />
     </motion.button>
   );

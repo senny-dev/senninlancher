@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { motion } from 'motion/react';
 import { Button } from '../components/Controls';
+import { Slider } from '../components/Forms';
+import { PICK_COLORS } from '../data/catalog';
 import { useUi } from '../state/UiContext';
 
 interface Pt {
@@ -14,11 +16,11 @@ export function PaintApp() {
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const drawing = useRef(false);
   const last = useRef<Pt | null>(null);
-  const [color, setColor] = useState('#0b57d0');
+  const [color, setColor] = useState(PICK_COLORS[0]);
   const [size, setSize] = useState(6);
   const colorRef = useRef(color);
   const sizeRef = useRef(size);
-  const { notify } = useUi();
+  const { notify, confirm } = useUi();
 
   useEffect(() => {
     colorRef.current = color;
@@ -86,7 +88,9 @@ export function PaintApp() {
     drawing.current = false;
   };
 
-  const clear = () => {
+  const clear = async () => {
+    const ok = await confirm({ title: 'キャンバスを消去', message: '描いた内容がすべて消えます。', confirmLabel: '消去', danger: true });
+    if (!ok) return;
     const ctx = ctxRef.current;
     const canvas = canvasRef.current;
     if (!ctx || !canvas) return;
@@ -111,21 +115,31 @@ export function PaintApp() {
 
   return (
     <div className="paint">
-      <div className="toolbar">
-        <label className="swatch-pick">
-          <input type="color" value={color} aria-label="色" onChange={e => setColor(e.target.value)} />
-        </label>
-        <motion.span className="brush-dot" animate={{ width: size, height: size, background: color }} transition={{ type: 'spring', stiffness: 400, damping: 28 }} />
-        <label className="lbl-inline">
-          太さ
-          <input type="range" min={1} max={30} value={size} onChange={e => setSize(Number(e.target.value))} />
-        </label>
-        <span className="grow" />
-        <Button variant="outlined" onClick={clear}>消去</Button>
-        <Button onClick={save}>PNG保存</Button>
+      <div className="picks" role="radiogroup" aria-label="色">
+        {PICK_COLORS.map(c => (
+          <motion.button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={c === color}
+            aria-label={`色 ${c}`}
+            className={`dot ${c === color ? 'on' : ''}`}
+            style={{ background: c }}
+            whileTap={{ scale: 0.88 }}
+            onClick={() => setColor(c)}
+          />
+        ))}
+      </div>
+      <div className="paint-tools">
+        <motion.span className="brush-dot" animate={{ width: size, height: size, background: color }} transition={{ duration: 0.2 }} />
+        <Slider label="太さ" value={size} min={1} max={30} onChange={setSize} />
       </div>
       <div className="canvas-wrap" ref={wrapRef}>
         <canvas ref={canvasRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
+      </div>
+      <div className="row end">
+        <Button variant="outlined" onClick={clear}>消去</Button>
+        <Button onClick={save}>PNG保存</Button>
       </div>
     </div>
   );

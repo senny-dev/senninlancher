@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../components/Controls';
+import { Select } from '../components/Forms';
 
 type Category = 'len' | 'wt' | 'temp';
 
@@ -82,27 +83,19 @@ export function ConverterApp() {
 
       <div className="conv">
         <div className="conv-col">
-          <span className="lbl-s">変換元</span>
-          <input className="field" type="number" inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} />
-          <select className="field" value={from} onChange={e => setFrom(e.target.value)}>
-            {units.map(([k, l]) => (
-              <option key={k} value={k}>{l}</option>
-            ))}
-          </select>
+          <span className="lbl-s">入力</span>
+          <input className="field" inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} aria-label="入力値" />
+          <Select label="変換元" value={from} options={units} onChange={setFrom} />
         </div>
-        <motion.button type="button" className="swap" aria-label="入れ替え" animate={{ rotate: spin }} transition={{ type: 'spring', stiffness: 260, damping: 18 }} onClick={swap}>
+        <motion.button type="button" className="swap" aria-label="入れ替え" animate={{ rotate: spin }} transition={{ duration: 0.35, ease: [0.2, 0, 0, 1] }} onClick={swap}>
           <Icon name="swap_horiz" />
         </motion.button>
         <div className="conv-col">
-          <span className="lbl-s">変換後</span>
-          <motion.div key={`${out}-${to}`} className="field conv-out" initial={{ opacity: 0.3, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+          <span className="lbl-s">結果</span>
+          <motion.div key={`${out}-${to}`} className="field conv-out" initial={{ opacity: 0.3, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
             {out || '—'}
           </motion.div>
-          <select className="field" value={to} onChange={e => setTo(e.target.value)}>
-            {units.map(([k, l]) => (
-              <option key={k} value={k}>{l}</option>
-            ))}
-          </select>
+          <Select label="変換先" value={to} options={units} onChange={setTo} />
         </div>
       </div>
     </div>
